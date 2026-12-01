@@ -1,9 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Animated,
+  Easing,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -18,8 +20,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient as SvgGradient, Stop } from 'react-native-svg';
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 import { font, radius, space, type Theme } from './theme';
 import { makeStyles, useTheme } from './ThemeContext';
+
+
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -347,6 +352,11 @@ export function ProgressRing({
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const p = Math.max(0, Math.min(1, progress));
+  const anim = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(anim, { toValue: p, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+  }, [p, anim]);
+  const offset = anim.interpolate({ inputRange: [0, 1], outputRange: [c, 0] });
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
@@ -358,7 +368,7 @@ export function ProgressRing({
         </Defs>
         <Circle cx={size / 2} cy={size / 2} r={r} stroke={trackColor ?? 'rgba(255,255,255,0.22)'} strokeWidth={stroke} fill="none" />
         {p > 0 ? (
-          <Circle
+          <AnimatedCircle
             cx={size / 2}
             cy={size / 2}
             r={r}
@@ -367,7 +377,7 @@ export function ProgressRing({
             strokeLinecap="round"
             fill="none"
             strokeDasharray={`${c} ${c}`}
-            strokeDashoffset={c * (1 - p)}
+            strokeDashoffset={offset}
             transform={`rotate(-90 ${size / 2} ${size / 2})`}
           />
         ) : null}

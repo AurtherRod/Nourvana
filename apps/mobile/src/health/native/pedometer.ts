@@ -17,3 +17,4 @@ export const pedometerClient: PedometerClient = {
     return () => sub.remove();
   },
 };
+

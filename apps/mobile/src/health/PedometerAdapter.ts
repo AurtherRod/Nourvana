@@ -13,6 +13,24 @@ export interface PedometerClient {
   subscribe(onSteps: (newSteps: number) => void): () => void;
 }
 
+/** Persisted counter state so steps survive the app being closed and reopened. */
+export interface PedometerState {
+  /** Local day key (YYYY-M-D) the counts belong to. */
+  day: string;
+  todaySteps: number;
+  pendingSteps: number;
+  pendingStart: string | null;
+}
+
+export interface PedometerStore {
+  load(): Promise<PedometerState | null>;
+  save(state: PedometerState): Promise<void>;
+}
+
+function dayKey(d: Date): string {
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+}
+
 /**
  * Android fallback (Requirement 3.3). Counts steps observed while the app process is
  * alive; steps taken in the background are not recoverable from the sensor API.
@@ -30,9 +48,32 @@ export class PedometerAdapter implements HealthSourceAdapter {
   constructor(
     private readonly client: PedometerClient,
     private readonly deps: HealthAdapterDeps,
+    private readonly store?: PedometerStore,
   ) {
     this.now = deps.now ?? (() => new Date());
     this.dayStart = startOfLocalDay(this.now());
+    this.ready = this.hydrate();
+  }
+
+  private readonly ready: Promise<void>;
+
+  private async hydrate(): Promise<void> {
+    const saved = await this.store?.load().catch(() => null);
+    if (!saved || saved.day !== dayKey(this.now())) return;
+    this.todaySteps = Math.max(this.todaySteps, saved.todaySteps);
+    this.pendingSteps += saved.pendingSteps;
+    if (saved.pendingStart && !this.pendingStart) this.pendingStart = new Date(saved.pendingStart);
+  }
+
+  private persist(): void {
+    void this.store
+      ?.save({
+        day: dayKey(this.dayStart),
+        todaySteps: this.todaySteps,
+        pendingSteps: this.pendingSteps,
+        pendingStart: this.pendingStart ? this.pendingStart.toISOString() : null,
+      })
+      .catch(() => undefined);
   }
 
   requestPermission(): Promise<boolean> {
@@ -52,6 +93,7 @@ export class PedometerAdapter implements HealthSourceAdapter {
       this.todaySteps += newSteps;
       this.pendingStart ??= now;
       this.pendingSteps += newSteps;
+      this.persist();
     });
   }
 
@@ -60,6 +102,7 @@ export class PedometerAdapter implements HealthSourceAdapter {
     if (day.getTime() !== this.dayStart.getTime()) {
       this.dayStart = day;
       this.todaySteps = 0;
+      this.persist();
     }
   }
 
@@ -69,12 +112,14 @@ export class PedometerAdapter implements HealthSourceAdapter {
   }
 
   async getTodaySteps(): Promise<number> {
+    await this.ready;
     this.ensureWatching();
     this.rollDay(this.now());
     return this.todaySteps;
   }
 
   async getIntervalsSince(since: Date): Promise<StepInterval[]> {
+    await this.ready;
     this.ensureWatching();
     if (this.pendingSteps <= 0 || !this.pendingStart) return [];
     const end = this.now();
@@ -91,6 +136,7 @@ export class PedometerAdapter implements HealthSourceAdapter {
     };
     this.pendingSteps = 0;
     this.pendingStart = null;
+    this.persist();
     return [interval];
   }
 }

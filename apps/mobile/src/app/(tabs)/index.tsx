@@ -12,7 +12,12 @@ import { StatsChart } from '../../stats/StatsChart';
 import { getHealthAdapter } from '../../sync/runtime';
 import { ErrorText } from '../../ui/components';
 import { useLoadOnFocus } from '../../ui/hooks';
-import { Band, Card, CoinAmount, HeaderIcon, ProgressRing, Screen, SectionTitle, StatTile, type IconName } from '../../ui/kit';
+import { DEFAULT_STEP_GOAL, hasCelebratedToday, loadStepGoal, markCelebratedToday, saveStepGoal } from '../../home/stepGoal';
+import { ActivityRow, Missions, WeekStrip, type Mission } from '../../home/HomeSections';
+import { Celebration } from '../../ui/Celebration';
+import { FadeIn } from '../../ui/FadeIn';
+import { GoalWheel } from '../../ui/GoalWheel';
+import { Band, Card, CoinAmount, ProgressRing, Screen, SectionTitle, StatTile, tap } from '../../ui/kit';
 import { compact } from '../../ui/theme';
 import { makeStyles, useTheme } from '../../ui/ThemeContext';
 
@@ -28,16 +33,6 @@ function motivation(earned: number, cap: number, remaining: number): { title: st
   return { title: 'Great pace today', body: `${remaining} coins still up for grabs. Keep it going!` };
 }
 
-function QuickAction({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
-  const st = useStyles();
-  const { colors } = useTheme();
-  return (
-    <Pressable onPress={onPress} style={({ pressed }) => [st.quick, pressed && { opacity: 0.6 }]} accessibilityRole="button">
-      <Ionicons name={icon} size={26} color={colors.primary} />
-      <Text style={st.quickLabel}>{label}</Text>
-    </Pressable>
-  );
-}
 
 export default function HomeScreen() {
   const { api } = useAuth();
@@ -78,11 +73,33 @@ export default function HomeScreen() {
   }, [api]);
   const { data, error, loading, reload } = useLoadOnFocus(load);
 
-  const progress = data && data.dailyCap > 0 ? data.earned / data.dailyCap : 0;
+  const [goal, setGoal] = useState(DEFAULT_STEP_GOAL);
+  const [wheelOpen, setWheelOpen] = useState(false);
+  const [celebrate, setCelebrate] = useState(false);
+  useEffect(() => {
+    void loadStepGoal().then(setGoal);
+  }, []);
   const msg = motivation(data?.earned ?? 0, data?.dailyCap ?? 0, data?.remaining ?? 0);
   const firstName = data?.name.split(' ')[0];
   // Live device count when available; otherwise today's steps already synced to the server.
-  const todaySteps = steps ?? data?.days[data.days.length - 1]?.acceptedSteps ?? null;
+  const syncedSteps = data?.days[data.days.length - 1]?.acceptedSteps ?? null;
+  const todaySteps = steps === null ? syncedSteps : syncedSteps === null ? steps : Math.max(steps, syncedSteps);
+  const progress = todaySteps !== null && goal > 0 ? todaySteps / goal : 0;
+  const goalReached = todaySteps !== null && todaySteps >= goal;
+  const missions: Mission[] = [
+    { icon: 'walk', title: 'Warm-up: 2,000 steps', progressLabel: `${Math.min(todaySteps ?? 0, 2000).toLocaleString()} / 2,000`, value: (todaySteps ?? 0) / 2000 },
+    { icon: 'flag', title: `Reach your ${compact(goal)} target`, progressLabel: `${Math.round(Math.min(1, progress) * 100)}%`, value: progress },
+    { icon: 'flash', title: 'Earn your daily coins', progressLabel: `${data?.earned ?? 0} / ${data?.dailyCap ?? 0}`, value: data && data.dailyCap > 0 ? data.earned / data.dailyCap : 0 },
+  ];
+  useEffect(() => {
+    if (!goalReached) return;
+    const now = new Date();
+    void hasCelebratedToday(now).then((done) => {
+      if (done) return;
+      void markCelebratedToday(now);
+      setCelebrate(true);
+    });
+  }, [goalReached]);
 
   return (
     <Screen refreshing={loading} onRefresh={() => void reload()}>
@@ -91,19 +108,8 @@ export default function HomeScreen() {
           <Text style={st.hi}>Hi, {firstName ?? 'there'}</Text>
           <Text style={st.sub}>{greeting(new Date())}. It’s time to challenge your limits.</Text>
         </View>
-        <HeaderIcon icon="stats-chart" label="Statistics" onPress={() => router.push('/stats')} />
-        <HeaderIcon icon="person" label="Profile" onPress={() => router.push('/profile')} />
       </View>
 
-      <View style={st.quickRow}>
-        <QuickAction icon="gift" label="Rewards" onPress={() => router.push('/marketplace')} />
-        <View style={st.sep} />
-        <QuickAction icon="wallet" label="Wallet" onPress={() => router.push('/wallet')} />
-        <View style={st.sep} />
-        <QuickAction icon="trending-up" label="Progress" onPress={() => router.push('/stats')} />
-        <View style={st.sep} />
-        <QuickAction icon="settings" label="Settings" onPress={() => router.push('/profile')} />
-      </View>
 
       <ErrorText error={error} />
 
@@ -122,6 +128,19 @@ export default function HomeScreen() {
               <Text style={st.stepsLabel}>steps today</Text>
             </ProgressRing>
             <View style={{ flex: 1, gap: 14 }}>
+              <Pressable
+                onPress={() => {
+                  tap();
+                  setWheelOpen(true);
+                }}
+                style={({ pressed }) => [st.goalChip, pressed && { opacity: 0.7 }]}
+                accessibilityRole="button"
+                accessibilityLabel="Change daily step target"
+              >
+                <Ionicons name={goalReached ? 'checkmark-circle' : 'flag'} size={16} color={c.lime} />
+                <Text style={st.goalText}>Target {goal.toLocaleString()}</Text>
+                <Ionicons name="chevron-down" size={14} color="#B4B4B8" />
+              </Pressable>
               <View>
                 <Text style={st.heroStatValue}>
                   {data?.earned ?? '–'}
@@ -142,14 +161,28 @@ export default function HomeScreen() {
         </View>
       </Band>
 
-      <View style={{ flexDirection: 'row', gap: 12 }}>
-        <StatTile icon="flame" label="Day streak" value={data?.streak ?? '–'} color={c.onLime} bg={c.lime} />
-        <StatTile icon="flash" label="Balance" value={data?.balance ?? '–'} color={c.white} bg={c.primary} />
-        <StatTile icon="speedometer" label="Daily cap" value={data?.dailyCap ?? '–'} color={c.white} bg={c.primaryDark} />
-      </View>
-
-      <SectionTitle title="This week" action="See all" onAction={() => router.push('/stats')} />
-      <Card>{data ? <StatsChart days={data.days} height={110} /> : <View style={{ height: 154 }} />}</Card>
+      <FadeIn delay={120}>
+        <ActivityRow steps={todaySteps} />
+      </FadeIn>
+      <FadeIn delay={200}>
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          <StatTile icon="flame" label="Day streak" value={data?.streak ?? '–'} color={c.onLime} bg={c.lime} />
+          <StatTile icon="flash" label="Coins left" value={data?.remaining ?? '–'} color={c.white} bg={c.primary} />
+          <StatTile icon="flag" label="Target" value={compact(goal)} color={c.white} bg={c.primaryDark} />
+        </View>
+      </FadeIn>
+      <FadeIn delay={280}>
+        <SectionTitle title="Daily missions" />
+        <Missions items={missions} />
+      </FadeIn>
+      <FadeIn delay={360}>
+        <SectionTitle title="Target streak" />
+        {data ? <WeekStrip days={data.days} goal={goal} todaySteps={todaySteps} /> : <Card><View style={{ height: 60 }} /></Card>}
+      </FadeIn>
+      <FadeIn delay={440}>
+        <SectionTitle title="This week" />
+        <Card>{data ? <StatsChart days={data.days} height={110} /> : <View style={{ height: 154 }} />}</Card>
+      </FadeIn>
 
       <Pressable onPress={() => router.push('/marketplace')} style={({ pressed }) => [st.promo, pressed && { opacity: 0.85 }]}>
         <View style={{ flex: 1, gap: 4 }}>
@@ -160,6 +193,17 @@ export default function HomeScreen() {
           <Ionicons name="gift" size={30} color={c.onLime} />
         </View>
       </Pressable>
+      <GoalWheel
+        visible={wheelOpen}
+        value={goal}
+        onCancel={() => setWheelOpen(false)}
+        onSave={(g) => {
+          setGoal(g);
+          void saveStepGoal(g);
+          setWheelOpen(false);
+        }}
+      />
+      <Celebration visible={celebrate} goal={goal} onClose={() => setCelebrate(false)} />
     </Screen>
   );
 }
@@ -170,10 +214,8 @@ const useStyles = makeStyles((t) => {
     header: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     hi: { color: c.primary, fontSize: 24, fontWeight: '800', letterSpacing: -0.3 },
     sub: { color: c.text, fontSize: 13, fontWeight: '600', marginTop: 2 },
-    quickRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    quick: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: 4 },
-    quickLabel: { color: c.text, fontSize: 12, fontWeight: '600' },
-    sep: { width: 1, height: 36, backgroundColor: c.primaryLight, opacity: 0.6 },
+    goalChip: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 14, paddingVertical: 6, paddingHorizontal: 10 },
+    goalText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
     hero: { backgroundColor: '#232323', borderRadius: 26, padding: 18, gap: 16 },
     heroTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     heroTitle: { color: c.lime, fontSize: 17, fontWeight: '800' },

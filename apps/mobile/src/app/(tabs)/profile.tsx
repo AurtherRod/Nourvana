@@ -1,14 +1,18 @@
-import { NotificationSettingsSchema, ProfileSchema, type NotificationSettings } from '@fitbro/shared';
+import { NotificationSettingsSchema, ProfileSchema, SummaryStatsResponseSchema, type NotificationSettings } from '@fitbro/shared';
+import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, LayoutAnimation, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useAuth } from '../../auth/AuthContext';
 import { describeAuthError } from '../../auth/forms';
+import { DEFAULT_STEP_GOAL, loadStepGoal, saveStepGoal } from '../../home/stepGoal';
 import { validateDisplayName } from '../../profile/displayName';
 import { REMINDER_TIME_PATTERN, SETTING_TOGGLES } from '../../profile/notificationSettings';
 import { ErrorText } from '../../ui/components';
+import { FadeIn } from '../../ui/FadeIn';
+import { GoalWheel } from '../../ui/GoalWheel';
 import { useLoadOnFocus } from '../../ui/hooks';
-import { Band, Banner, Button, Card, Divider, ListRow, Screen, SectionTitle, Segmented, TextField, type IconName } from '../../ui/kit';
-import type { ThemePreference } from '../../ui/theme';
+import { Band, Banner, Button, Card, Divider, ListRow, ProgressRing, Screen, SectionTitle, Segmented, StatTile, TextField, tap, type IconName } from '../../ui/kit';
+import { compact, type ThemePreference } from '../../ui/theme';
 import { makeStyles, useTheme, useThemeContext } from '../../ui/ThemeContext';
 
 const TOGGLE_ICONS: Record<string, IconName> = {
@@ -19,10 +23,48 @@ const TOGGLE_ICONS: Record<string, IconName> = {
   dailyReminder: 'alarm',
 };
 
+const STEPS_PER_LEVEL = 100_000;
+
 function initials(name: string | undefined): string {
   if (!name) return '?';
   const parts = name.trim().split(/\s+/);
   return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || '?';
+}
+
+interface Achievement {
+  icon: IconName;
+  title: string;
+  hint: string;
+  unlocked: boolean;
+}
+
+function achievements(s: { lifetimeSteps: number; lifetimeCoinsEarned: number; totalCoinsRedeemed: number; currentStreakDays: number } | null): Achievement[] {
+  const steps = s?.lifetimeSteps ?? 0;
+  return [
+    { icon: 'footsteps', title: 'First 10K', hint: 'Walk 10,000 steps', unlocked: steps >= 10_000 },
+    { icon: 'flame', title: 'Week warrior', hint: '7-day streak', unlocked: (s?.currentStreakDays ?? 0) >= 7 },
+    { icon: 'flash', title: 'Coin collector', hint: 'Earn 100 coins', unlocked: (s?.lifetimeCoinsEarned ?? 0) >= 100 },
+    { icon: 'gift', title: 'Treat yourself', hint: 'Redeem a reward', unlocked: (s?.totalCoinsRedeemed ?? 0) > 0 },
+    { icon: 'trophy', title: '100K club', hint: 'Walk 100,000 steps', unlocked: steps >= 100_000 },
+  ];
+}
+
+function AchievementCard({ a }: { a: Achievement }) {
+  const st = useStyles();
+  const { colors } = useTheme();
+  return (
+    <View style={[st.badge, a.unlocked && { borderColor: colors.lime }]}>
+      <View style={[st.badgeIcon, a.unlocked ? { backgroundColor: colors.lime } : { backgroundColor: colors.surfaceAlt }]}>
+        <Ionicons name={a.unlocked ? a.icon : 'lock-closed'} size={24} color={a.unlocked ? colors.onLime : colors.textMuted} />
+      </View>
+      <Text style={[st.badgeTitle, !a.unlocked && { opacity: 0.55 }]} numberOfLines={1}>
+        {a.title}
+      </Text>
+      <Text style={st.badgeHint} numberOfLines={1}>
+        {a.unlocked ? 'Unlocked' : a.hint}
+      </Text>
+    </View>
+  );
 }
 
 export default function ProfileScreen() {
@@ -32,16 +74,26 @@ export default function ProfileScreen() {
   const { preference, setPreference } = useThemeContext();
   const loadProfile = useCallback(() => api.get('/profile', { schema: ProfileSchema }), [api]);
   const loadSettings = useCallback(() => api.get('/notifications/settings', { schema: NotificationSettingsSchema }), [api]);
+  const loadSummary = useCallback(() => api.get('/stats/summary', { schema: SummaryStatsResponseSchema }), [api]);
   const profile = useLoadOnFocus(loadProfile);
   const settingsState = useLoadOnFocus(loadSettings);
+  const summary = useLoadOnFocus(loadSummary);
+
   const [name, setName] = useState('');
   const [nameError, setNameError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [editingName, setEditingName] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
   const [settings, setSettings] = useState<NotificationSettings | null>(null);
   const [reminderTime, setReminderTime] = useState('');
   const [settingsError, setSettingsError] = useState<string | null>(null);
+  const [goal, setGoal] = useState(DEFAULT_STEP_GOAL);
+  const [wheelOpen, setWheelOpen] = useState(false);
 
+  useEffect(() => {
+    void loadStepGoal().then(setGoal);
+  }, []);
   useEffect(() => {
     if (profile.data) setName(profile.data.displayName);
   }, [profile.data]);
@@ -51,6 +103,12 @@ export default function ProfileScreen() {
       setReminderTime(settingsState.data.reminderTime);
     }
   }, [settingsState.data]);
+
+  const toggle = (fn: (v: boolean) => void, v: boolean) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    tap();
+    fn(!v);
+  };
 
   const saveName = async () => {
     const invalid = validateDisplayName(name);
@@ -114,15 +172,32 @@ export default function ProfileScreen() {
     ]);
 
   const p = profile.data;
+  const s = summary.data;
+  const lifetime = s?.lifetimeSteps ?? 0;
+  const level = Math.floor(lifetime / STEPS_PER_LEVEL) + 1;
+  const levelProgress = (lifetime % STEPS_PER_LEVEL) / STEPS_PER_LEVEL;
+  const toNext = STEPS_PER_LEVEL - (lifetime % STEPS_PER_LEVEL);
+  const badges = achievements(s ?? null);
+  const unlocked = badges.filter((b) => b.unlocked).length;
+
   return (
-    <Screen refreshing={profile.loading && !p} onRefresh={() => void Promise.all([profile.reload(), settingsState.reload()])}>
-      <Text style={st.title}>My Profile</Text>
-      <Band style={{ alignItems: 'center', paddingVertical: 24 }}>
-        <View style={st.avatar}>
-          <Text style={st.avatarText}>{initials(p?.displayName)}</Text>
+    <Screen
+      refreshing={profile.loading && !p}
+      onRefresh={() => void Promise.all([profile.reload(), settingsState.reload(), summary.reload()])}
+    >
+      <Band style={{ alignItems: 'center', paddingVertical: 26, gap: 4 }}>
+        <ProgressRing size={128} stroke={8} progress={levelProgress} trackColor="rgba(35,35,35,0.18)" from="#232323" to="#232323">
+          <View style={st.avatar}>
+            <Text style={st.avatarText}>{initials(p?.displayName)}</Text>
+          </View>
+        </ProgressRing>
+        <View style={st.levelPill}>
+          <Ionicons name="star" size={12} color={c.onLime} />
+          <Text style={st.levelText}>Level {level}</Text>
         </View>
         <Text style={st.name}>{p?.displayName ?? ' '}</Text>
         <Text style={st.email}>{p?.email ?? ' '}</Text>
+        <Text style={st.nextLevel}>{compact(toNext)} steps to level {level + 1}</Text>
         {p ? (
           <View style={st.since}>
             <Text style={st.sinceText}>Member since {new Date(p.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</Text>
@@ -131,71 +206,132 @@ export default function ProfileScreen() {
       </Band>
       <ErrorText error={profile.error ?? settingsState.error} />
 
-      <SectionTitle title="Personal info" />
-      <Card>
-        <TextField label="Display name" icon="person-outline" value={name} onChangeText={setName} maxLength={200} error={nameError} />
-        {saved ? <Banner tone="green" text="Saved." /> : null}
-        <Button title="Save changes" small loading={saving} onPress={() => void saveName()} />
-      </Card>
+      <FadeIn delay={80}>
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          <StatTile icon="footsteps" label="Lifetime steps" value={s ? compact(lifetime) : '–'} color={c.onLime} bg={c.lime} />
+          <StatTile icon="flash" label="Coins earned" value={s ? compact(s.lifetimeCoinsEarned) : '–'} color={c.white} bg={c.primary} />
+          <StatTile icon="flame" label="Day streak" value={s?.currentStreakDays ?? '–'} color={c.white} bg={c.primaryDark} />
+        </View>
+      </FadeIn>
 
-      <SectionTitle title="Appearance" />
-      <Card>
-        <Segmented<ThemePreference>
-          options={[
-            { value: 'system', label: 'System' },
-            { value: 'light', label: 'Light' },
-            { value: 'dark', label: 'Dark' },
-          ]}
-          value={preference}
-          onChange={setPreference}
-        />
-      </Card>
+      <FadeIn delay={160}>
+        <SectionTitle title={`Achievements · ${unlocked}/${badges.length}`} />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingRight: 8 }}>
+          {badges.map((b) => (
+            <AchievementCard key={b.title} a={b} />
+          ))}
+        </ScrollView>
+      </FadeIn>
 
-      <SectionTitle title="Notifications" />
-      <Card style={{ gap: 0, paddingVertical: 6 }}>
-        {settings
-          ? SETTING_TOGGLES.map(({ key, label }, i) => (
-              <View key={key}>
-                {i > 0 ? <Divider /> : null}
-                <ListRow
-                  icon={TOGGLE_ICONS[key] ?? 'notifications'}
-                  title={label}
-                  right={
-                    <Switch
-                      value={settings[key]}
-                      onValueChange={(v) => void updateSettings({ [key]: v })}
-                      trackColor={{ false: c.surfaceAlt, true: c.primary }}
-                      thumbColor={settings[key] ? c.lime : '#FFFFFF'}
-                    />
-                  }
-                />
-              </View>
-            ))
-          : null}
-        {settings?.dailyReminder ? (
-          <View style={{ gap: 10, paddingVertical: 12 }}>
-            <TextField label={`Reminder time (HH:MM, ${settings.timezone})`} icon="time-outline" value={reminderTime} onChangeText={setReminderTime} placeholder="20:00" />
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <Button title="Save time" small style={{ flex: 1 }} onPress={saveReminderTime} />
-              <Button
-                title="Use device time zone"
-                variant="secondary"
-                small
-                style={{ flex: 1.3 }}
-                onPress={() => void updateSettings({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })}
-              />
+      <FadeIn delay={240}>
+        <SectionTitle title="Preferences" />
+        <Card style={{ gap: 0, paddingVertical: 6 }}>
+          <ListRow
+            icon="flag"
+            title="Daily step target"
+            subtitle={`${goal.toLocaleString()} steps`}
+            onPress={() => {
+              tap();
+              setWheelOpen(true);
+            }}
+          />
+          <Divider />
+          <ListRow
+            icon="person"
+            title="Display name"
+            subtitle={p?.displayName}
+            right={<Ionicons name={editingName ? 'chevron-up' : 'chevron-down'} size={18} color={c.textMuted} />}
+            onPress={() => toggle(setEditingName, editingName)}
+          />
+          {editingName ? (
+            <View style={{ gap: 10, paddingVertical: 12 }}>
+              <TextField label="Display name" icon="person-outline" value={name} onChangeText={setName} maxLength={200} error={nameError} />
+              {saved ? <Banner tone="green" text="Saved." /> : null}
+              <Button title="Save changes" small loading={saving} onPress={() => void saveName()} />
             </View>
-          </View>
-        ) : null}
-        {settingsError ? <Banner tone="red" text={settingsError} /> : null}
-      </Card>
+          ) : null}
+          <Divider />
+          <ListRow
+            icon="notifications"
+            title="Notifications"
+            subtitle={settings ? `${SETTING_TOGGLES.filter(({ key }) => settings[key]).length} of ${SETTING_TOGGLES.length} on` : undefined}
+            right={<Ionicons name={showNotifications ? 'chevron-up' : 'chevron-down'} size={18} color={c.textMuted} />}
+            onPress={() => toggle(setShowNotifications, showNotifications)}
+          />
+          {showNotifications && settings ? (
+            <View>
+              {SETTING_TOGGLES.map(({ key, label }) => (
+                <View key={key}>
+                  <Divider />
+                  <ListRow
+                    icon={TOGGLE_ICONS[key] ?? 'notifications'}
+                    title={label}
+                    right={
+                      <Switch
+                        value={settings[key]}
+                        onValueChange={(v) => void updateSettings({ [key]: v })}
+                        trackColor={{ false: c.surfaceAlt, true: c.primary }}
+                        thumbColor={settings[key] ? c.lime : '#FFFFFF'}
+                      />
+                    }
+                  />
+                </View>
+              ))}
+              {settings.dailyReminder ? (
+                <View style={{ gap: 10, paddingVertical: 12 }}>
+                  <TextField label={`Reminder time (HH:MM, ${settings.timezone})`} icon="time-outline" value={reminderTime} onChangeText={setReminderTime} placeholder="20:00" />
+                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                    <Button title="Save time" small style={{ flex: 1 }} onPress={saveReminderTime} />
+                    <Button
+                      title="Use device time zone"
+                      variant="secondary"
+                      small
+                      style={{ flex: 1.3 }}
+                      onPress={() => void updateSettings({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })}
+                    />
+                  </View>
+                </View>
+              ) : null}
+              {settingsError ? <Banner tone="red" text={settingsError} /> : null}
+            </View>
+          ) : null}
+        </Card>
+      </FadeIn>
 
-      <SectionTitle title="Account" />
-      <Card style={{ gap: 0, paddingVertical: 6 }}>
-        <ListRow icon="log-out-outline" title="Log out" onPress={confirmLogout} />
-        <Divider />
-        <ListRow icon="trash-outline" title="Delete account" subtitle="Permanently remove your data" danger onPress={confirmDelete} />
-      </Card>
+      <FadeIn delay={320}>
+        <SectionTitle title="Appearance" />
+        <Card>
+          <Segmented<ThemePreference>
+            options={[
+              { value: 'system', label: 'System' },
+              { value: 'light', label: 'Light' },
+              { value: 'dark', label: 'Dark' },
+            ]}
+            value={preference}
+            onChange={setPreference}
+          />
+        </Card>
+      </FadeIn>
+
+      <FadeIn delay={400}>
+        <SectionTitle title="Account" />
+        <Card style={{ gap: 0, paddingVertical: 6 }}>
+          <ListRow icon="log-out-outline" title="Log out" onPress={confirmLogout} />
+          <Divider />
+          <ListRow icon="trash-outline" title="Delete account" subtitle="Permanently remove your data" danger onPress={confirmDelete} />
+        </Card>
+      </FadeIn>
+
+      <GoalWheel
+        visible={wheelOpen}
+        value={goal}
+        onCancel={() => setWheelOpen(false)}
+        onSave={(g) => {
+          setGoal(g);
+          void saveStepGoal(g);
+          setWheelOpen(false);
+        }}
+      />
     </Screen>
   );
 }
@@ -203,12 +339,18 @@ export default function ProfileScreen() {
 const useStyles = makeStyles((t) => {
   const c = t.colors;
   return StyleSheet.create({
-    title: { color: c.primary, fontSize: 24, fontWeight: '800', textAlign: 'center' },
-    avatar: { width: 96, height: 96, borderRadius: 48, backgroundColor: '#232323', alignItems: 'center', justifyContent: 'center', borderWidth: 4, borderColor: c.white },
-    avatarText: { color: c.lime, fontSize: 34, fontWeight: '900' },
-    name: { color: c.white, fontSize: 22, fontWeight: '800', marginTop: 6 },
+    avatar: { width: 100, height: 100, borderRadius: 50, backgroundColor: '#232323', alignItems: 'center', justifyContent: 'center' },
+    avatarText: { color: c.lime, fontSize: 36, fontWeight: '900' },
+    levelPill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: c.lime, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4, marginTop: -14 },
+    levelText: { color: c.onLime, fontWeight: '900', fontSize: 12 },
+    name: { color: c.white, fontSize: 24, fontWeight: '800', marginTop: 8 },
     email: { color: '#232323', fontSize: 14, fontWeight: '600', opacity: 0.75 },
-    since: { backgroundColor: '#232323', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6, marginTop: 4 },
+    nextLevel: { color: '#232323', fontSize: 12, fontWeight: '700', opacity: 0.7, marginTop: 2 },
+    since: { backgroundColor: '#232323', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6, marginTop: 8 },
     sinceText: { color: c.lime, fontWeight: '700', fontSize: 12 },
+    badge: { width: 116, backgroundColor: c.surface, borderRadius: 20, padding: 14, alignItems: 'center', gap: 6, ...t.card, borderWidth: 2, borderColor: 'transparent' },
+    badgeIcon: { width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+    badgeTitle: { color: c.text, fontSize: 13, fontWeight: '800' },
+    badgeHint: { color: c.textMuted, fontSize: 11, fontWeight: '600' },
   });
 });

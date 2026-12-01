@@ -19,7 +19,8 @@
     "android": {
       "package": "app.fitbro.mobile",
       "permissions": [
-        "android.permission.ACTIVITY_RECOGNITION"
+        "android.permission.ACTIVITY_RECOGNITION",
+        "android.permission.health.READ_STEPS"
       ]
     },
     "plugins": [

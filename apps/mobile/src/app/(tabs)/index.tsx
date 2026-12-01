@@ -1,9 +1,9 @@
 import { DailyStatsResponseSchema, ProfileSchema, SummaryStatsResponseSchema, WalletSchema } from '@fitbro/shared';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../../auth/AuthContext';
 import { useTodaySteps } from '../../health';
 import type { HealthSourceAdapter } from '../../health';
@@ -13,14 +13,14 @@ import { StatsChart } from '../../stats/StatsChart';
 import { getHealthAdapter } from '../../sync/runtime';
 import { ErrorText } from '../../ui/components';
 import { useLoadOnFocus } from '../../ui/hooks';
-import { DEFAULT_STEP_GOAL, hasCelebratedToday, loadStepGoal, markCelebratedToday, saveStepGoal } from '../../home/stepGoal';
+import { DEFAULT_STEP_GOAL, hasCelebratedToday, loadStepGoal, markCelebratedToday } from '../../home/stepGoal';
 import { ActivityRow, Missions, WeekStrip, type Mission } from '../../home/HomeSections';
 import { AnimatedNumber } from '../../ui/AnimatedNumber';
+import { RingGlow } from '../../ui/RingGlow';
 import { Hairline, PressableScale, Pulse, Shine, SplitText } from '../../ui/bits';
 import { Celebration } from '../../ui/Celebration';
 import { FadeIn } from '../../ui/FadeIn';
-import { GoalWheel } from '../../ui/GoalWheel';
-import { Card, CoinAmount, ProgressRing, Screen, SectionTitle, StatTile, tap } from '../../ui/kit';
+import { Card, CoinAmount, ProgressRing, Screen, SectionTitle, StatTile } from '../../ui/kit';
 import { compact } from '../../ui/theme';
 import { makeStyles, useTheme } from '../../ui/ThemeContext';
 
@@ -77,11 +77,13 @@ export default function HomeScreen() {
   const { data, error, loading, reload } = useLoadOnFocus(load);
 
   const [goal, setGoal] = useState(DEFAULT_STEP_GOAL);
-  const [wheelOpen, setWheelOpen] = useState(false);
   const [celebrate, setCelebrate] = useState(false);
-  useEffect(() => {
-    void loadStepGoal().then(setGoal);
-  }, []);
+  // Target is edited on the Profile tab; re-read it whenever Home regains focus.
+  useFocusEffect(
+    useCallback(() => {
+      void loadStepGoal().then(setGoal);
+    }, []),
+  );
   const msg = motivation(data?.earned ?? 0, data?.dailyCap ?? 0, data?.remaining ?? 0);
   const firstName = data?.name.split(' ')[0];
   // Live device count when available; otherwise today's steps already synced to the server.
@@ -116,7 +118,7 @@ export default function HomeScreen() {
 
       <ErrorText error={error} />
 
-      <View>
+      <View style={st.heroGlow}>
         <View style={st.hero}>
           <LinearGradient colors={['#000000', '#0B0B0D', '#16161A']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
           <Shine opacity={0.1} />
@@ -130,25 +132,15 @@ export default function HomeScreen() {
             <CoinAmount value={data?.balance ?? '–'} color="#FFFFFF" />
           </View>
           <View style={st.heroBody}>
+            <View style={{ width: 168, height: 168 }}>
+            <RingGlow color={goalReached ? '#B4E85E' : '#8B5CF6'} />
             <ProgressRing size={168} stroke={14} progress={progress} trackColor="rgba(255,255,255,0.12)">
               <Ionicons name="footsteps" size={20} color={c.primaryLight} />
               {todaySteps === null ? <Text style={st.steps}>–</Text> : <AnimatedNumber value={todaySteps} style={st.steps} />}
               <Text style={st.stepsLabel}>steps today</Text>
             </ProgressRing>
+            </View>
             <View style={{ flex: 1, gap: 14 }}>
-              <Pressable
-                onPress={() => {
-                  tap();
-                  setWheelOpen(true);
-                }}
-                style={({ pressed }) => [st.goalChip, pressed && { opacity: 0.7 }]}
-                accessibilityRole="button"
-                accessibilityLabel="Change daily step target"
-              >
-                <Ionicons name={goalReached ? 'checkmark-circle' : 'flag'} size={16} color={c.lime} />
-                <Text style={st.goalText}>Target {goal.toLocaleString()}</Text>
-                <Ionicons name="chevron-down" size={14} color="#B4B4B8" />
-              </Pressable>
               <View>
                 <Text style={st.heroStatValue}>
                   {data?.earned ?? '–'}
@@ -176,7 +168,6 @@ export default function HomeScreen() {
         <View style={{ flexDirection: 'row', gap: 12 }}>
           <StatTile icon="flame" label="Day streak" value={data?.streak ?? '–'} color={c.onLime} bg={c.lime} />
           <StatTile icon="flash" label="Coins left" value={data?.remaining ?? '–'} color={c.white} bg={c.primary} />
-          <StatTile icon="flag" label="Target" value={compact(goal)} color={c.white} bg={c.primaryDark} />
         </View>
       </FadeIn>
       <FadeIn delay={280}>
@@ -202,16 +193,6 @@ export default function HomeScreen() {
           <Ionicons name="gift" size={30} color={c.onLime} />
         </View>
       </PressableScale>
-      <GoalWheel
-        visible={wheelOpen}
-        value={goal}
-        onCancel={() => setWheelOpen(false)}
-        onSave={(g) => {
-          setGoal(g);
-          void saveStepGoal(g);
-          setWheelOpen(false);
-        }}
-      />
       <Celebration visible={celebrate} goal={goal} onClose={() => setCelebrate(false)} />
     </Screen>
   );
@@ -223,8 +204,7 @@ const useStyles = makeStyles((t) => {
     header: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     hi: { color: c.primary, fontSize: 24, fontWeight: '800', letterSpacing: -0.3 },
     sub: { color: c.text, fontSize: 13, fontWeight: '600', marginTop: 2 },
-    goalChip: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 14, paddingVertical: 6, paddingHorizontal: 10 },
-    goalText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+    heroGlow: { borderRadius: 26, backgroundColor: '#000000', margin: 2, shadowColor: '#8B5CF6', shadowOpacity: 0.6, shadowRadius: 26, shadowOffset: { width: 0, height: 6 }, elevation: 16 },
     hero: { backgroundColor: '#000000', borderWidth: 1, borderColor: '#26262C', borderRadius: 26, padding: 18, gap: 16, overflow: 'hidden' },
     heroTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     heroTitle: { color: c.lime, fontSize: 17, fontWeight: '800' },

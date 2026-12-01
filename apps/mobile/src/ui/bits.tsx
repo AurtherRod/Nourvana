@@ -15,41 +15,6 @@ const loop = (v: Animated.Value, duration: number, delay = 0) =>
     ]),
   );
 
-/** Drifting, softly glowing colour blobs. Put it first inside an `overflow: hidden` container. */
-export function Aurora({ colors = ['rgba(137,108,254,0.55)', 'rgba(226,241,99,0.22)', 'rgba(76,201,240,0.28)'], style }: { colors?: string[]; style?: StyleProp<ViewStyle> }) {
-  const a = useRef(new Animated.Value(0)).current;
-  const b = useRef(new Animated.Value(0)).current;
-  const c = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const loops = [loop(a, 5200), loop(b, 6800, 600), loop(c, 8000, 1200)];
-    loops.forEach((l) => l.start());
-    return () => loops.forEach((l) => l.stop());
-  }, [a, b, c]);
-  const blob = (v: Animated.Value, color: string, size: number, pos: ViewStyle, dx: number, dy: number) => (
-    <Animated.View
-      pointerEvents="none"
-      style={[
-        { position: 'absolute', width: size, height: size, borderRadius: size / 2, backgroundColor: color },
-        pos,
-        {
-          transform: [
-            { translateX: v.interpolate({ inputRange: [0, 1], outputRange: [0, dx] }) },
-            { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, dy] }) },
-            { scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.25] }) },
-          ],
-        },
-      ]}
-    />
-  );
-  return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, style]}>
-      {blob(a, colors[0] ?? 'transparent', 240, { top: -100, right: -80 }, -40, 50)}
-      {blob(b, colors[1] ?? 'transparent', 180, { bottom: -70, left: -60 }, 60, -30)}
-      {blob(c, colors[2] ?? 'transparent', 140, { top: 40, left: '35%' }, -30, 40)}
-    </View>
-  );
-}
-
 /** A diagonal band of light that sweeps across its parent every few seconds. */
 export function Shine({ every = 4200, opacity = 0.22 }: { every?: number; opacity?: number }) {
   const x = useRef(new Animated.Value(0)).current;

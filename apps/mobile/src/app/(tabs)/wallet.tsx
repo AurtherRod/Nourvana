@@ -2,12 +2,12 @@ import { TransactionsResponseSchema, WalletSchema, type Transaction } from '@fit
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../auth/AuthContext';
 import { ErrorText } from '../../ui/components';
 import { useLoadOnFocus, usePagedList } from '../../ui/hooks';
-import { Button, EmptyState, Header, ProgressBar, SectionTitle, type IconName } from '../../ui/kit';
+import { Button, EmptyState, Header, ProgressBar, SectionTitle, ThemedRefreshControl, type IconName } from '../../ui/kit';
 import { makeStyles, useTheme } from '../../ui/ThemeContext';
 import { formatCoins } from '../../wallet/format';
 
@@ -63,12 +63,7 @@ export default function WalletScreen() {
         keyExtractor={(tx) => tx.id}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl
-            refreshing={txs.loading && txs.items.length === 0}
-            onRefresh={() => void Promise.all([wallet.reload(), txs.refresh()])}
-            tintColor={c.primary}
-            colors={[c.primary]}
-          />
+          <ThemedRefreshControl refreshing={txs.loading && txs.items.length === 0} onRefresh={() => void Promise.all([wallet.reload(), txs.refresh()])} />
         }
         ListHeaderComponent={
           <View style={{ gap: 16, marginBottom: 6 }}>
@@ -132,7 +127,7 @@ const useStyles = makeStyles((t) => {
     screen: { flex: 1, backgroundColor: c.bg },
     content: { padding: 20, paddingBottom: 120 },
     balanceCard: { borderRadius: 28, padding: 22, gap: 14, overflow: 'hidden' },
-    blob: { position: 'absolute', width: 200, height: 200, borderRadius: 100, backgroundColor: 'rgba(226,241,99,0.16)', top: -70, right: -50 },
+    blob: { position: 'absolute', width: 200, height: 200, borderRadius: 100, backgroundColor: 'rgba(180,232,94,0.16)', top: -70, right: -50 },
     coin: { width: 26, height: 26, borderRadius: 13, backgroundColor: c.lime, alignItems: 'center', justifyContent: 'center' },
     balanceLabel: { color: '#EDE8FF', fontWeight: '700', fontSize: 14 },
     balance: { color: '#FFFFFF', fontSize: 44, fontWeight: '900', letterSpacing: -1.5 },

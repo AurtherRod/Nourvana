@@ -14,6 +14,7 @@ import {
   TextInput,
   View,
   type StyleProp,
+  type RefreshControlProps,
   type TextInputProps,
   type TextStyle,
   type ViewStyle,
@@ -60,6 +61,29 @@ export function T({
 
 /* ---------- Layout ---------- */
 
+/** Pull-to-refresh control: dark loader in dark mode, shown only when the user pulls (not on background loads). */
+export function ThemedRefreshControl({ refreshing = false, onRefresh, ...rest }: Omit<RefreshControlProps, 'refreshing'> & { refreshing?: boolean }) {
+  const { colors, dark } = useTheme();
+  const [pulled, setPulled] = useState(false);
+  useEffect(() => {
+    if (!refreshing) setPulled(false);
+  }, [refreshing]);
+  return (
+    // Spread the rest: on Android, ScrollView clones this element and passes itself as children plus a style.
+    <RefreshControl
+      {...rest}
+      refreshing={pulled && refreshing}
+      onRefresh={() => {
+        setPulled(true);
+        onRefresh?.();
+      }}
+      tintColor={dark ? colors.textMuted : colors.primary}
+      colors={[dark ? colors.textMuted : colors.primary]}
+      progressBackgroundColor={dark ? '#000000' : colors.surface}
+    />
+  );
+}
+
 export function Screen({
   children,
   scroll = true,
@@ -74,7 +98,6 @@ export function Screen({
   contentStyle?: StyleProp<ViewStyle>;
 }) {
   const st = useStyles();
-  const { colors } = useTheme();
   return (
     <SafeAreaView style={st.screen} edges={['top']}>
       {scroll ? (
@@ -83,15 +106,8 @@ export function Screen({
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           refreshControl={
-            onRefresh ? (
-              <RefreshControl
-                refreshing={refreshing ?? false}
-                onRefresh={onRefresh}
-                tintColor={colors.primary}
-                colors={[colors.primary]}
-                progressBackgroundColor={colors.surface}
-              />
-            ) : undefined
+            onRefresh ? <ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+            : undefined
           }
         >
           {children}
@@ -120,15 +136,6 @@ export function Header({ title, subtitle, right, back }: { title: string; subtit
       </View>
       {right}
     </View>
-  );
-}
-
-export function HeaderIcon({ icon, onPress, label }: { icon: IconName; onPress?: () => void; label: string }) {
-  const { colors } = useTheme();
-  return (
-    <Pressable onPress={onPress} hitSlop={8} accessibilityLabel={label} style={({ pressed }) => [{ padding: 6 }, pressed && { opacity: 0.6 }]}>
-      <Ionicons name={icon} size={22} color={colors.primary} />
-    </Pressable>
   );
 }
 
@@ -167,16 +174,6 @@ export function Band({ children, style }: { children: ReactNode; style?: StylePr
     );
   }
   return <View style={[st.band, style]}>{children}</View>;
-}
-
-export function GradientCard({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  const st = useStyles();
-  const t = useTheme();
-  return (
-    <LinearGradient colors={t.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.gradientCard, style]}>
-      {children}
-    </LinearGradient>
-  );
 }
 
 /* ---------- Controls ---------- */
@@ -371,7 +368,7 @@ export function ProgressRing({
         <Defs>
           <SvgGradient id="ring" x1="0" y1="0" x2="1" y2="1">
             <Stop offset="0" stopColor={from ?? colors.lime} />
-            <Stop offset="1" stopColor={to ?? '#C8F04A'} />
+            <Stop offset="1" stopColor={to ?? '#8FD14F'} />
           </SvgGradient>
         </Defs>
         <Circle cx={size / 2} cy={size / 2} r={r} stroke={trackColor ?? 'rgba(255,255,255,0.22)'} strokeWidth={stroke} fill="none" />
@@ -580,7 +577,6 @@ const useStyles = makeStyles((t) => {
     matte: { backgroundColor: c.surface, borderRadius: radius.xl, padding: space.xl, gap: space.md, overflow: 'hidden', ...t.card },
     matteLine: { position: 'absolute', top: 0, left: 0, right: 0, height: 3 },
     band: { backgroundColor: c.band, marginHorizontal: -space.xl, paddingHorizontal: space.xl, paddingVertical: space.xl, gap: space.md },
-    gradientCard: { borderRadius: radius.xl, padding: space.xl, overflow: 'hidden' },
     btn: { borderRadius: radius.pill, overflow: 'visible' },
     btnGlow: { shadowColor: c.primary, shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
     btnInner: { minHeight: 54, paddingHorizontal: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },

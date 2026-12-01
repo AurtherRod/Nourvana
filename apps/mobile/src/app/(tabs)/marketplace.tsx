@@ -9,14 +9,14 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Image, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Image, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../auth/AuthContext';
 import { describeRedeemError, REDEMPTION_STATUS_LABELS } from '../../marketplace/errors';
 import { RedeemAttempts } from '../../marketplace/idempotency';
 import { ErrorText } from '../../ui/components';
 import { useLoadOnFocus, usePagedList } from '../../ui/hooks';
-import { Badge, Banner, Button, CoinAmount, EmptyState, Header, ProgressBar, Segmented, type Tone } from '../../ui/kit';
+import { Badge, Banner, Button, CoinAmount, EmptyState, Header, ProgressBar, Segmented, ThemedRefreshControl, type Tone } from '../../ui/kit';
 import { makeStyles, useTheme } from '../../ui/ThemeContext';
 
 type Tab = 'rewards' | 'redemptions';
@@ -194,12 +194,7 @@ export default function MarketplaceScreen() {
   );
 
   const refresh = (
-    <RefreshControl
-      refreshing={false}
-      onRefresh={() => void Promise.all([rewards.refresh(), redemptions.refresh(), wallet.reload()])}
-      tintColor={c.primary}
-      colors={[c.primary]}
-    />
+    <ThemedRefreshControl onRefresh={() => void Promise.all([rewards.refresh(), redemptions.refresh(), wallet.reload()])} />
   );
 
   return (

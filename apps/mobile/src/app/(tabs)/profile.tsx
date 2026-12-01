@@ -1,7 +1,7 @@
 import { NotificationSettingsSchema, ProfileSchema, SummaryStatsResponseSchema, type NotificationSettings } from '@fitbro/shared';
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, LayoutAnimation, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, LayoutAnimation, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useAuth } from '../../auth/AuthContext';
 import { describeAuthError } from '../../auth/forms';
 import { DEFAULT_STEP_GOAL, loadStepGoal, saveStepGoal } from '../../home/stepGoal';
@@ -10,6 +10,7 @@ import { REMINDER_TIME_PATTERN, SETTING_TOGGLES } from '../../profile/notificati
 import { ErrorText } from '../../ui/components';
 import { FadeIn } from '../../ui/FadeIn';
 import { GoalWheel } from '../../ui/GoalWheel';
+import { RingGlow } from '../../ui/RingGlow';
 import { useLoadOnFocus } from '../../ui/hooks';
 import { Band, Banner, Button, Card, Divider, ListRow, ProgressRing, Screen, SectionTitle, Segmented, StatTile, TextField, tap, type IconName } from '../../ui/kit';
 import { compact, type ThemePreference } from '../../ui/theme';
@@ -81,7 +82,6 @@ export default function ProfileScreen() {
 
   const [name, setName] = useState('');
   const [nameError, setNameError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -113,12 +113,12 @@ export default function ProfileScreen() {
   const saveName = async () => {
     const invalid = validateDisplayName(name);
     setNameError(invalid);
-    setSaved(false);
     if (invalid) return;
     setSaving(true);
     try {
       await api.patch('/profile', { body: { displayName: name }, schema: ProfileSchema });
-      setSaved(true);
+      setEditingName(false);
+      tap();
       void profile.reload();
     } catch (e) {
       setNameError(describeAuthError(e));
@@ -185,17 +185,39 @@ export default function ProfileScreen() {
       refreshing={profile.loading && !p}
       onRefresh={() => void Promise.all([profile.reload(), settingsState.reload(), summary.reload()])}
     >
+      <View style={dark ? st.headerGlow : undefined}>
       <Band style={{ alignItems: 'center', paddingVertical: 26, gap: 4 }}>
+        <View style={{ width: 128, height: 128 }}>
+        {dark ? <RingGlow ringSize={128} color="#8B5CF6" /> : null}
         <ProgressRing size={128} stroke={8} progress={levelProgress} trackColor={dark ? 'rgba(255,255,255,0.08)' : 'rgba(35,35,35,0.18)'} from={dark ? undefined : '#232323'} to={dark ? undefined : '#232323'}>
           <View style={st.avatar}>
             <Text style={st.avatarText}>{initials(p?.displayName)}</Text>
           </View>
         </ProgressRing>
+        </View>
         <View style={st.levelPill}>
           <Ionicons name="star" size={12} color={c.onLime} />
           <Text style={st.levelText}>Level {level}</Text>
         </View>
-        <Text style={st.name}>{p?.displayName ?? ' '}</Text>
+        {p ? (
+          <Pressable
+            style={st.nameRow}
+            onPress={() => {
+              tap();
+              setName(p.displayName);
+              setNameError(null);
+              setEditingName(true);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Edit display name"
+            hitSlop={8}
+          >
+            <Text style={st.name}>{p.displayName}</Text>
+            <Ionicons name="pencil" size={15} color={c.textMuted} />
+          </Pressable>
+        ) : (
+          <View style={st.skeleton} />
+        )}
         <Text style={[st.email, dark && { color: c.textMuted, opacity: 1 }]}>{p?.email ?? ' '}</Text>
         <Text style={[st.nextLevel, dark && { color: c.textMuted, opacity: 1 }]}>{compact(toNext)} steps to level {level + 1}</Text>
         {p ? (
@@ -204,6 +226,7 @@ export default function ProfileScreen() {
           </View>
         ) : null}
       </Band>
+      </View>
       <ErrorText error={profile.error ?? settingsState.error} />
 
       <FadeIn delay={80}>
@@ -218,7 +241,9 @@ export default function ProfileScreen() {
         <SectionTitle title={`Achievements · ${unlocked}/${badges.length}`} />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingRight: 8 }}>
           {badges.map((b) => (
-            <AchievementCard key={b.title} a={b} />
+            <Pressable key={b.title} onPress={() => Alert.alert(b.title, b.unlocked ? 'Unlocked. Nice work!' : `How to unlock: ${b.hint}.`)} accessibilityRole="button" accessibilityLabel={b.title}>
+              <AchievementCard a={b} />
+            </Pressable>
           ))}
         </ScrollView>
       </FadeIn>
@@ -240,16 +265,14 @@ export default function ProfileScreen() {
             icon="person"
             title="Display name"
             subtitle={p?.displayName}
-            right={<Ionicons name={editingName ? 'chevron-up' : 'chevron-down'} size={18} color={c.textMuted} />}
-            onPress={() => toggle(setEditingName, editingName)}
+            right={<Ionicons name="chevron-forward" size={18} color={c.textMuted} />}
+            onPress={() => {
+              tap();
+              setNameError(null);
+              setName(p?.displayName ?? '');
+              setEditingName(true);
+            }}
           />
-          {editingName ? (
-            <View style={{ gap: 10, paddingVertical: 12 }}>
-              <TextField label="Display name" icon="person-outline" value={name} onChangeText={setName} maxLength={200} error={nameError} />
-              {saved ? <Banner tone="green" text="Saved." /> : null}
-              <Button title="Save changes" small loading={saving} onPress={() => void saveName()} />
-            </View>
-          ) : null}
           <Divider />
           <ListRow
             icon="notifications"
@@ -322,6 +345,21 @@ export default function ProfileScreen() {
         </Card>
       </FadeIn>
 
+      <Modal visible={editingName} transparent animationType="slide" onRequestClose={() => setEditingName(false)}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+          <Pressable style={st.backdrop} onPress={() => setEditingName(false)} accessibilityLabel="Close" />
+          <View style={st.sheet}>
+            <View style={st.grab} />
+            <Text style={st.sheetTitle}>Edit display name</Text>
+            <TextField label="Display name" icon="person-outline" value={name} onChangeText={(v) => { setName(v); setNameError(null); }} maxLength={200} error={nameError} />
+            <View style={{ flexDirection: 'row', gap: 12 }}>
+              <Button title="Cancel" variant="outline" style={{ flex: 1 }} onPress={() => setEditingName(false)} />
+              <Button title="Save" style={{ flex: 1.4 }} loading={saving} disabled={name.trim() === (p?.displayName ?? '') || name.trim().length === 0} onPress={() => void saveName()} />
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
       <GoalWheel
         visible={wheelOpen}
         value={goal}
@@ -339,11 +377,18 @@ export default function ProfileScreen() {
 const useStyles = makeStyles((t) => {
   const c = t.colors;
   return StyleSheet.create({
+    headerGlow: { borderRadius: 28, margin: 2, backgroundColor: '#000000', shadowColor: '#8B5CF6', shadowOpacity: 0.6, shadowRadius: 26, shadowOffset: { width: 0, height: 6 }, elevation: 16 },
+    nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
+    skeleton: { width: 140, height: 22, borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.1)', marginTop: 10 },
+    backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' },
+    sheet: { backgroundColor: c.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 32, gap: 14 },
+    grab: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: c.textMuted, opacity: 0.4 },
+    sheetTitle: { color: c.text, fontSize: 20, fontWeight: '800', textAlign: 'center' },
     avatar: { width: 100, height: 100, borderRadius: 50, backgroundColor: t.dark ? '#0F0F12' : '#232323', alignItems: 'center', justifyContent: 'center' },
     avatarText: { color: c.lime, fontSize: 36, fontWeight: '900' },
     levelPill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: c.lime, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4, marginTop: -14 },
     levelText: { color: c.onLime, fontWeight: '900', fontSize: 12 },
-    name: { color: c.white, fontSize: 24, fontWeight: '800', marginTop: 8 },
+    name: { color: c.white, fontSize: 24, fontWeight: '800' },
     email: { color: '#232323', fontSize: 14, fontWeight: '600', opacity: 0.75 },
     nextLevel: { color: '#232323', fontSize: 12, fontWeight: '700', opacity: 0.7, marginTop: 2 },
     since: { backgroundColor: '#232323', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6, marginTop: 8 },

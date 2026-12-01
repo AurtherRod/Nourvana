@@ -64,21 +64,28 @@ function IntroArt({ icon, chips, index, scrollX }: { icon: IconName; chips: Arra
   const scale = scrollX.interpolate({ inputRange: range, outputRange: [0.7, 1, 0.7], extrapolate: 'clamp' });
   return (
     <LinearGradient colors={t.dark ? ['#2E2A44', '#232323'] : ['#E7E0FF', '#F6F4FE']} style={st.art}>
-      <Animated.View style={{ transform: [{ translateX: coreX }, { translateY: up }, { scale }] }}>
-        <LinearGradient colors={t.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.core}>
-          <Ionicons name={icon} size={84} color={t.colors.lime} />
-        </LinearGradient>
+      {/* Swipe-driven (JS) and float (native) transforms live on separate views; mixing them breaks the native driver. */}
+      <Animated.View style={{ transform: [{ translateX: coreX }, { scale }] }}>
+        <Animated.View style={{ transform: [{ translateY: up }] }}>
+          <LinearGradient colors={t.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.core}>
+            <Ionicons name={icon} size={84} color={t.colors.lime} />
+          </LinearGradient>
+        </Animated.View>
       </Animated.View>
       {chips[0] ? (
-        <Animated.View style={[st.floatChip, { top: 40, left: 22, transform: [{ translateX: chipX }, { translateY: down }] }]}>
-          <Ionicons name={chips[0].icon} size={16} color={t.colors.onLime} />
-          <Text style={st.floatText}>{chips[0].text}</Text>
+        <Animated.View style={{ position: 'absolute', top: 40, left: 22, transform: [{ translateX: chipX }] }}>
+          <Animated.View style={[st.floatChipInner, { transform: [{ translateY: down }] }]}>
+            <Ionicons name={chips[0].icon} size={16} color={t.colors.onLime} />
+            <Text style={st.floatText}>{chips[0].text}</Text>
+          </Animated.View>
         </Animated.View>
       ) : null}
       {chips[1] ? (
-        <Animated.View style={[st.floatChip, st.floatChipAlt, { bottom: 36, right: 22, transform: [{ translateX: chipX }, { translateY: up }] }]}>
-          <Ionicons name={chips[1].icon} size={16} color={t.colors.white} />
-          <Text style={[st.floatText, { color: t.colors.white }]}>{chips[1].text}</Text>
+        <Animated.View style={{ position: 'absolute', bottom: 36, right: 22, transform: [{ translateX: chipX }] }}>
+          <Animated.View style={[st.floatChipInner, st.floatChipAlt, { transform: [{ translateY: up }] }]}>
+            <Ionicons name={chips[1].icon} size={16} color={t.colors.white} />
+            <Text style={[st.floatText, { color: t.colors.white }]}>{chips[1].text}</Text>
+          </Animated.View>
         </Animated.View>
       ) : null}
     </LinearGradient>
@@ -323,7 +330,7 @@ const useStyles = makeStyles((t) => {
     count: { color: c.text, fontWeight: '800', fontSize: 15, minWidth: 34, textAlign: 'right' },
     art: { flex: 1, minHeight: 260, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginHorizontal: 16, borderRadius: 32 },
     core: { width: 156, height: 156, borderRadius: 52, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-8deg' }], shadowColor: c.primary, shadowOpacity: 0.5, shadowRadius: 26, shadowOffset: { width: 0, height: 14 }, elevation: 12 },
-    floatChip: { position: 'absolute', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.lime, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill },
+    floatChipInner: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.lime, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill },
     floatChipAlt: { backgroundColor: c.primary },
     floatText: { fontWeight: '800', fontSize: 13, color: c.onLime },
     textBlock: { paddingHorizontal: 28, paddingTop: 22, paddingBottom: 6, alignItems: 'center', gap: 8 },

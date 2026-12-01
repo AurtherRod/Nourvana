@@ -6,7 +6,7 @@ import { useTheme } from './ThemeContext';
 
 const { width: W, height: H } = Dimensions.get('window');
 const PIECES = 36;
-const COLORS = ['#896CFE', '#C8F04A', '#FFD166', '#FF6B9A', '#4CC9F0', '#FFFFFF'];
+const COLORS = ['#896CFE', '#8FD14F', '#FFD166', '#FF6B9A', '#4CC9F0', '#FFFFFF'];
 
 interface Piece {
   x: number;

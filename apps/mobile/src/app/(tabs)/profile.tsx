@@ -70,7 +70,7 @@ function AchievementCard({ a }: { a: Achievement }) {
 export default function ProfileScreen() {
   const { api, session } = useAuth();
   const st = useStyles();
-  const { colors: c } = useTheme();
+  const { colors: c, dark } = useTheme();
   const { preference, setPreference } = useThemeContext();
   const loadProfile = useCallback(() => api.get('/profile', { schema: ProfileSchema }), [api]);
   const loadSettings = useCallback(() => api.get('/notifications/settings', { schema: NotificationSettingsSchema }), [api]);
@@ -186,7 +186,7 @@ export default function ProfileScreen() {
       onRefresh={() => void Promise.all([profile.reload(), settingsState.reload(), summary.reload()])}
     >
       <Band style={{ alignItems: 'center', paddingVertical: 26, gap: 4 }}>
-        <ProgressRing size={128} stroke={8} progress={levelProgress} trackColor="rgba(35,35,35,0.18)" from="#232323" to="#232323">
+        <ProgressRing size={128} stroke={8} progress={levelProgress} trackColor={dark ? 'rgba(255,255,255,0.08)' : 'rgba(35,35,35,0.18)'} from={dark ? undefined : '#232323'} to={dark ? undefined : '#232323'}>
           <View style={st.avatar}>
             <Text style={st.avatarText}>{initials(p?.displayName)}</Text>
           </View>
@@ -196,8 +196,8 @@ export default function ProfileScreen() {
           <Text style={st.levelText}>Level {level}</Text>
         </View>
         <Text style={st.name}>{p?.displayName ?? ' '}</Text>
-        <Text style={st.email}>{p?.email ?? ' '}</Text>
-        <Text style={st.nextLevel}>{compact(toNext)} steps to level {level + 1}</Text>
+        <Text style={[st.email, dark && { color: c.textMuted, opacity: 1 }]}>{p?.email ?? ' '}</Text>
+        <Text style={[st.nextLevel, dark && { color: c.textMuted, opacity: 1 }]}>{compact(toNext)} steps to level {level + 1}</Text>
         {p ? (
           <View style={st.since}>
             <Text style={st.sinceText}>Member since {new Date(p.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</Text>
@@ -339,7 +339,7 @@ export default function ProfileScreen() {
 const useStyles = makeStyles((t) => {
   const c = t.colors;
   return StyleSheet.create({
-    avatar: { width: 100, height: 100, borderRadius: 50, backgroundColor: '#232323', alignItems: 'center', justifyContent: 'center' },
+    avatar: { width: 100, height: 100, borderRadius: 50, backgroundColor: t.dark ? '#0F0F12' : '#232323', alignItems: 'center', justifyContent: 'center' },
     avatarText: { color: c.lime, fontSize: 36, fontWeight: '900' },
     levelPill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: c.lime, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4, marginTop: -14 },
     levelText: { color: c.onLime, fontWeight: '900', fontSize: 12 },

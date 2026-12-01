@@ -156,6 +156,16 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
 /** Full-bleed lavender band (FitBody hero strip). Use inside a Screen with negative margins via `bleed`. */
 export function Band({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const st = useStyles();
+  const t = useTheme();
+  if (t.dark) {
+    // Dark theme: matte panel with a chromatic hairline instead of the lavender strip.
+    return (
+      <View style={[st.matte, style]}>
+        <LinearGradient colors={[...t.chroma]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={st.matteLine} />
+        {children}
+      </View>
+    );
+  }
   return <View style={[st.band, style]}>{children}</View>;
 }
 
@@ -164,8 +174,6 @@ export function GradientCard({ children, style }: { children: ReactNode; style?:
   const t = useTheme();
   return (
     <LinearGradient colors={t.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.gradientCard, style]}>
-      <View style={st.blobA} />
-      <View style={st.blobB} />
       {children}
     </LinearGradient>
   );
@@ -199,9 +207,9 @@ export function Button({
   const c = t.colors;
   const inactive = disabled || loading;
   const scheme: Record<ButtonVariant, { bg: string; fg: string; border?: string }> = {
-    primary: { bg: c.primary, fg: c.white },
+    primary: t.dark ? { bg: '#F2F2F4', fg: '#0A0A0C' } : { bg: c.primary, fg: c.white },
     lime: { bg: c.lime, fg: c.onLime },
-    secondary: { bg: c.primarySoft, fg: t.dark ? c.primaryLight : c.primaryDark },
+    secondary: t.dark ? { bg: c.surfaceAlt, fg: c.text } : { bg: c.primarySoft, fg: c.primaryDark },
     outline: { bg: 'transparent', fg: c.text, border: t.dark ? c.white : c.border },
     danger: { bg: c.danger, fg: c.white },
     dark: { bg: t.dark ? '#3A3A3D' : c.black, fg: c.white, border: t.dark ? c.white : undefined },
@@ -407,9 +415,10 @@ export function IconBubble({ name, color, bg, size = 40 }: { name: IconName; col
 
 export function StatTile({ icon, label, value, color, bg }: { icon: IconName; label: string; value: string | number; color?: string; bg?: string }) {
   const st = useStyles();
+  const t = useTheme();
   return (
     <View style={st.tile}>
-      <IconBubble name={icon} color={color} bg={bg} size={36} />
+      <IconBubble name={icon} color={t.dark ? t.colors.lime : color} bg={t.dark ? t.colors.surfaceAlt : bg} size={36} />
       <Text style={st.tileValue} numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
@@ -568,10 +577,10 @@ const useStyles = makeStyles((t) => {
     sectionTitle: { fontSize: 17, fontWeight: '700', color: c.highlight },
     sectionAction: { color: c.text, fontWeight: '600', fontSize: 13 },
     card: { backgroundColor: c.surface, borderRadius: radius.lg, padding: space.lg, gap: space.md, ...t.card },
+    matte: { backgroundColor: c.surface, borderRadius: radius.xl, padding: space.xl, gap: space.md, overflow: 'hidden', ...t.card },
+    matteLine: { position: 'absolute', top: 0, left: 0, right: 0, height: 3 },
     band: { backgroundColor: c.band, marginHorizontal: -space.xl, paddingHorizontal: space.xl, paddingVertical: space.xl, gap: space.md },
     gradientCard: { borderRadius: radius.xl, padding: space.xl, overflow: 'hidden' },
-    blobA: { position: 'absolute', width: 220, height: 220, borderRadius: 110, backgroundColor: 'rgba(255,255,255,0.12)', top: -80, right: -60 },
-    blobB: { position: 'absolute', width: 160, height: 160, borderRadius: 80, backgroundColor: 'rgba(226,241,99,0.14)', bottom: -70, left: -40 },
     btn: { borderRadius: radius.pill, overflow: 'visible' },
     btnGlow: { shadowColor: c.primary, shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
     btnInner: { minHeight: 54, paddingHorizontal: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },

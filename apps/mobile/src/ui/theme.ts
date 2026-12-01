@@ -51,14 +51,14 @@ const brand = {
 
 export const darkPalette: Palette = {
   ...brand,
-  bg: '#232323',
-  surface: '#2E2E30',
-  surfaceAlt: '#38383B',
+  bg: '#0A0A0C',
+  surface: '#141418',
+  surfaceAlt: '#1D1D22',
   band: '#B3A0FF',
   text: '#FFFFFF',
   textMuted: '#B4B4B8',
   textFaint: '#7C7C82',
-  border: '#3D3D41',
+  border: '#26262C',
   highlight: '#E2F163',
   primarySoft: '#3A3352',
   onPrimary: '#FFFFFF',
@@ -107,6 +107,8 @@ export interface Theme {
   colors: Palette;
   /** Brand gradient for hero cards and primary buttons. */
   gradient: readonly [string, string];
+  /** Accent edge stops (transparent, bright, transparent) for hairlines on matte surfaces. */
+  chroma: readonly [string, string, string];
   /** Card elevation: soft shadow in light mode, hairline border in dark mode. */
   card: { borderWidth: number; borderColor: string; shadowColor: string; shadowOpacity: number; shadowRadius: number; shadowOffset: { width: number; height: number }; elevation: number };
 }
@@ -116,7 +118,8 @@ export const darkTheme: Theme = {
   dark: true,
   colors: darkPalette,
   gradient: ['#7254F3', '#A38BFF'],
-  card: { borderWidth: 1, borderColor: darkPalette.border, shadowColor: '#000', shadowOpacity: 0, shadowRadius: 0, shadowOffset: { width: 0, height: 0 }, elevation: 0 },
+  chroma: ['rgba(255,255,255,0.03)', 'rgba(255,255,255,0.4)', 'rgba(255,255,255,0.03)'],
+  card: { borderWidth: 1, borderColor: '#2A2A31', shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
 };
 
 export const lightTheme: Theme = {
@@ -124,6 +127,7 @@ export const lightTheme: Theme = {
   dark: false,
   colors: lightPalette,
   gradient: ['#7254F3', '#A38BFF'],
+  chroma: ['rgba(114,84,243,0.1)', '#7254F3', 'rgba(114,84,243,0.1)'],
   card: { borderWidth: 0, borderColor: 'transparent', shadowColor: '#5B3FD9', shadowOpacity: 0.1, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 3 },
 };
 

@@ -64,8 +64,6 @@ function IntroArt({ icon, chips, index, scrollX }: { icon: IconName; chips: Arra
   const scale = scrollX.interpolate({ inputRange: range, outputRange: [0.7, 1, 0.7], extrapolate: 'clamp' });
   return (
     <LinearGradient colors={t.dark ? ['#2E2A44', '#232323'] : ['#E7E0FF', '#F6F4FE']} style={st.art}>
-      <View style={st.ring1} />
-      <View style={st.ring2} />
       <Animated.View style={{ transform: [{ translateX: coreX }, { translateY: up }, { scale }] }}>
         <LinearGradient colors={t.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.core}>
           <Ionicons name={icon} size={84} color={t.colors.lime} />
@@ -324,8 +322,6 @@ const useStyles = makeStyles((t) => {
     fill: { height: 8, borderRadius: 4, backgroundColor: c.primary },
     count: { color: c.text, fontWeight: '800', fontSize: 15, minWidth: 34, textAlign: 'right' },
     art: { flex: 1, minHeight: 260, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginHorizontal: 16, borderRadius: 32 },
-    ring1: { position: 'absolute', width: 280, height: 280, borderRadius: 140, borderWidth: 1.5, borderColor: t.dark ? 'rgba(179,160,255,0.25)' : 'rgba(114,84,243,0.18)' },
-    ring2: { position: 'absolute', width: 400, height: 400, borderRadius: 200, borderWidth: 1, borderColor: t.dark ? 'rgba(179,160,255,0.12)' : 'rgba(114,84,243,0.1)' },
     core: { width: 156, height: 156, borderRadius: 52, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-8deg' }], shadowColor: c.primary, shadowOpacity: 0.5, shadowRadius: 26, shadowOffset: { width: 0, height: 14 }, elevation: 12 },
     floatChip: { position: 'absolute', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.lime, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill },
     floatChipAlt: { backgroundColor: c.primary },

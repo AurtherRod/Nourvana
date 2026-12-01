@@ -2,6 +2,7 @@ import { DailyStatsResponseSchema, ProfileSchema, SummaryStatsResponseSchema, Wa
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../../auth/AuthContext';
 import { useTodaySteps } from '../../health';
@@ -14,10 +15,12 @@ import { ErrorText } from '../../ui/components';
 import { useLoadOnFocus } from '../../ui/hooks';
 import { DEFAULT_STEP_GOAL, hasCelebratedToday, loadStepGoal, markCelebratedToday, saveStepGoal } from '../../home/stepGoal';
 import { ActivityRow, Missions, WeekStrip, type Mission } from '../../home/HomeSections';
+import { AnimatedNumber } from '../../ui/AnimatedNumber';
+import { Hairline, PressableScale, Pulse, Shine, SplitText } from '../../ui/bits';
 import { Celebration } from '../../ui/Celebration';
 import { FadeIn } from '../../ui/FadeIn';
 import { GoalWheel } from '../../ui/GoalWheel';
-import { Band, Card, CoinAmount, ProgressRing, Screen, SectionTitle, StatTile, tap } from '../../ui/kit';
+import { Card, CoinAmount, ProgressRing, Screen, SectionTitle, StatTile, tap } from '../../ui/kit';
 import { compact } from '../../ui/theme';
 import { makeStyles, useTheme } from '../../ui/ThemeContext';
 
@@ -105,7 +108,7 @@ export default function HomeScreen() {
     <Screen refreshing={loading} onRefresh={() => void reload()}>
       <View style={st.header}>
         <View style={{ flex: 1 }}>
-          <Text style={st.hi}>Hi, {firstName ?? 'there'}</Text>
+          <SplitText key={firstName ?? 'there'} text={`Hi, ${firstName ?? 'there'}`} style={st.hi} />
           <Text style={st.sub}>{greeting(new Date())}. It’s time to challenge your limits.</Text>
         </View>
       </View>
@@ -113,10 +116,15 @@ export default function HomeScreen() {
 
       <ErrorText error={error} />
 
-      <Band style={{ paddingVertical: 22 }}>
+      <View>
         <View style={st.hero}>
+          <LinearGradient colors={['#000000', '#0B0B0D', '#16161A']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+          <Shine opacity={0.1} />
+          <Hairline colors={t.chroma} height={3} style={{ position: 'absolute', top: 0, left: 0, right: 0 }} />
           <View style={st.heroTop}>
-            <Ionicons name="walk" size={22} color={c.lime} />
+            <Pulse>
+              <Ionicons name="walk" size={22} color={c.lime} />
+            </Pulse>
             <Text style={st.heroTitle}>Today’s Challenge</Text>
             <View style={{ flex: 1 }} />
             <CoinAmount value={data?.balance ?? '–'} color="#FFFFFF" />
@@ -124,7 +132,7 @@ export default function HomeScreen() {
           <View style={st.heroBody}>
             <ProgressRing size={168} stroke={14} progress={progress} trackColor="rgba(255,255,255,0.12)">
               <Ionicons name="footsteps" size={20} color={c.primaryLight} />
-              <Text style={st.steps}>{todaySteps === null ? '–' : compact(todaySteps)}</Text>
+              {todaySteps === null ? <Text style={st.steps}>–</Text> : <AnimatedNumber value={todaySteps} style={st.steps} />}
               <Text style={st.stepsLabel}>steps today</Text>
             </ProgressRing>
             <View style={{ flex: 1, gap: 14 }}>
@@ -159,7 +167,7 @@ export default function HomeScreen() {
             <Text style={st.motivationBody}>{msg.body}</Text>
           </View>
         </View>
-      </Band>
+      </View>
 
       <FadeIn delay={120}>
         <ActivityRow steps={todaySteps} />
@@ -184,7 +192,8 @@ export default function HomeScreen() {
         <Card>{data ? <StatsChart days={data.days} height={110} /> : <View style={{ height: 154 }} />}</Card>
       </FadeIn>
 
-      <Pressable onPress={() => router.push('/marketplace')} style={({ pressed }) => [st.promo, pressed && { opacity: 0.85 }]}>
+      <PressableScale onPress={() => router.push('/marketplace')} style={[st.promo, { overflow: 'hidden' }]}>
+        <Shine every={2600} opacity={0.3} />
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={st.promoTitle}>Treat yourself</Text>
           <Text style={st.promoBody}>Turn your coins into vouchers and rewards in the marketplace.</Text>
@@ -192,7 +201,7 @@ export default function HomeScreen() {
         <View style={st.promoIcon}>
           <Ionicons name="gift" size={30} color={c.onLime} />
         </View>
-      </Pressable>
+      </PressableScale>
       <GoalWheel
         visible={wheelOpen}
         value={goal}
@@ -216,7 +225,7 @@ const useStyles = makeStyles((t) => {
     sub: { color: c.text, fontSize: 13, fontWeight: '600', marginTop: 2 },
     goalChip: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 14, paddingVertical: 6, paddingHorizontal: 10 },
     goalText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
-    hero: { backgroundColor: '#232323', borderRadius: 26, padding: 18, gap: 16 },
+    hero: { backgroundColor: '#000000', borderWidth: 1, borderColor: '#26262C', borderRadius: 26, padding: 18, gap: 16, overflow: 'hidden' },
     heroTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     heroTitle: { color: c.lime, fontSize: 17, fontWeight: '800' },
     heroBody: { flexDirection: 'row', alignItems: 'center', gap: 18 },
@@ -228,7 +237,7 @@ const useStyles = makeStyles((t) => {
     motivation: { backgroundColor: '#2F2B45', borderRadius: 16, padding: 14, gap: 2 },
     motivationTitle: { color: '#FFFFFF', fontWeight: '800', fontSize: 15 },
     motivationBody: { color: '#C9C2F5', fontSize: 13, lineHeight: 18 },
-    promo: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.primary, borderRadius: 24, padding: 18 },
+    promo: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: t.dark ? c.surface : c.primary, borderRadius: 24, padding: 18, ...(t.dark ? t.card : null) },
     promoTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '800' },
     promoBody: { color: '#EDE8FF', fontSize: 13, lineHeight: 18 },
     promoIcon: { width: 58, height: 58, borderRadius: 20, backgroundColor: c.lime, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-8deg' }] },

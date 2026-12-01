@@ -16,10 +16,11 @@ export function estimateActivity(steps: number): { kcal: number; km: number; min
 
 function ActivityTile({ icon, value, unit, label, tint }: { icon: IconName; value: string; unit: string; label: string; tint: string }) {
   const st = useStyles();
+  const { colors, dark } = useTheme();
   return (
     <View style={st.tile}>
       <View style={[st.tileIcon, { backgroundColor: tint }]}>
-        <Ionicons name={icon} size={18} color="#232323" />
+        <Ionicons name={icon} size={18} color={dark ? colors.lime : '#232323'} />
       </View>
       <Text style={st.tileValue}>
         {value}
@@ -32,14 +33,15 @@ function ActivityTile({ icon, value, unit, label, tint }: { icon: IconName; valu
 
 /** Calories, distance and active minutes estimated from today's steps. */
 export function ActivityRow({ steps }: { steps: number | null }) {
-  const { colors } = useTheme();
+  const { colors, dark } = useTheme();
+  const tint = dark ? colors.surfaceAlt : colors.limeSoft;
   const a = estimateActivity(steps ?? 0);
   const show = steps !== null;
   return (
     <View style={{ flexDirection: 'row', gap: 12 }}>
-      <ActivityTile icon="flame" value={show ? String(a.kcal) : '–'} unit="kcal" label="Burned" tint={colors.lime} />
-      <ActivityTile icon="navigate" value={show ? String(a.km) : '–'} unit="km" label="Distance" tint={colors.primaryLight} />
-      <ActivityTile icon="time" value={show ? String(a.minutes) : '–'} unit="min" label="Active" tint="#FFD166" />
+      <ActivityTile icon="flame" value={show ? String(a.kcal) : '–'} unit="kcal" label="Burned" tint={tint} />
+      <ActivityTile icon="navigate" value={show ? String(a.km) : '–'} unit="km" label="Distance" tint={tint} />
+      <ActivityTile icon="time" value={show ? String(a.minutes) : '–'} unit="min" label="Active" tint={tint} />
     </View>
   );
 }
@@ -88,7 +90,7 @@ function Bar({ value }: { value: number }) {
   }, [p, v]);
   return (
     <View style={st.barTrack}>
-      <Animated.View style={[st.barFill, { backgroundColor: p >= 1 ? colors.lime : colors.primary, width: v.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} />
+      <Animated.View style={[st.barFill, { backgroundColor: colors.lime, width: v.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} />
     </View>
   );
 }
@@ -103,14 +105,14 @@ export interface Mission {
 /** Checklist of small daily goals with animated progress bars. */
 export function Missions({ items }: { items: Mission[] }) {
   const st = useStyles();
-  const { colors } = useTheme();
+  const { colors, dark } = useTheme();
   return (
     <Card style={{ gap: 14 }}>
       {items.map((m) => {
         const done = m.value >= 1;
         return (
           <View key={m.title} style={st.mission}>
-            <View style={[st.missionIcon, done && { backgroundColor: colors.lime }]}>
+            <View style={[st.missionIcon, dark && { backgroundColor: colors.surfaceAlt }, done && { backgroundColor: colors.lime }]}>
               <Ionicons name={done ? 'checkmark' : m.icon} size={20} color={done ? colors.onLime : colors.lime} />
             </View>
             <View style={{ flex: 1, gap: 6 }}>
@@ -143,7 +145,7 @@ const useStyles = makeStyles((t) => {
     missionIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center' },
     missionTitle: { color: c.text, fontSize: 14, fontWeight: '800' },
     missionLabel: { color: c.textMuted, fontSize: 12, fontWeight: '700' },
-    barTrack: { height: 8, borderRadius: 4, backgroundColor: c.primaryLight, opacity: 0.9, overflow: 'hidden' },
+    barTrack: { height: 8, borderRadius: 4, backgroundColor: t.dark ? c.surfaceAlt : c.primaryLight, overflow: 'hidden' },
     barFill: { height: 8, borderRadius: 4 },
   });
 });

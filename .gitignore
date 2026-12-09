@@ -140,3 +140,26 @@ dist
 Creds
 Creds
 .neon
+
+# --- FitBro additions ---
+# Env files (keep the example)
+.env.*
+!.env.example
+# Neon local link (neon.ts is committed)
+.neon
+# Android / Gradle / Expo build output (all modules, incl. apps/mobile/modules/*)
+**/android/build/
+**/android/app/build/
+**/android/.gradle/
+**/.cxx/
+apps/mobile/.expo/
+# Built artifacts
+*.apk
+*.aab
+fitbro-backend/
+# Signing keys (the Expo debug keystore stays tracked)
+*.jks
+*.keystore
+!apps/mobile/android/app/debug.keystore
+# API uploads and local data
+apps/api/uploads/

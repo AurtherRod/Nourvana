@@ -22,7 +22,7 @@ const notifications = new NotificationService({ db, push: new ExpoPushClient(und
 const stopReminders = startReminderScheduler(db, notifications);
 
 const { app } = buildApp({ db, notifier: notifications, auth: { db, jwtSecret, social } });
-const port = Number(process.env.API_PORT ?? 3000);
+const port = Number(process.env.PORT ?? process.env.API_PORT ?? 3000);
 
 await app.listen({ port, host: '0.0.0.0' });
 

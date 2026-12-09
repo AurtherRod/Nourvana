@@ -11,10 +11,12 @@
       "supportsTablet": false,
       "infoPlist": {
         "UIBackgroundModes": [
-          "fetch"
+          "fetch",
+          "location"
         ],
         "NSMotionUsageDescription": "Nourvana Club uses your device motion data to count your steps.",
-        "NSLocationWhenInUseUsageDescription": "Nourvana Club uses your location once to fill in your city and country."
+        "NSLocationWhenInUseUsageDescription": "Nourvana Club uses your location to fill in your city and to check that your steps were really walked.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Nourvana Club checks your steps against real movement, even when the app is closed, so only walked steps earn points. Location is kept 30 days and never shared."
       }
     },
     "android": {
@@ -22,7 +24,13 @@
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACTIVITY_RECOGNITION",
-        "android.permission.health.READ_STEPS"
+        "android.permission.health.READ_STEPS",
+        "android.permission.health.READ_SLEEP",
+        "android.permission.PACKAGE_USAGE_STATS",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_LOCATION"
       ]
     },
     "plugins": [
@@ -55,7 +63,10 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Nourvana Club uses your location once to fill in your city and country."
+          "locationAlwaysAndWhenInUsePermission": "Nourvana Club checks your steps against real movement, even when the app is closed, so only walked steps earn points. Location is kept 30 days and never shared.",
+          "locationWhenInUsePermission": "Nourvana Club uses your location to fill in your city and to check that your steps were really walked.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
         }
       ]
     ],

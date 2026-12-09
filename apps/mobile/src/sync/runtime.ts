@@ -18,10 +18,18 @@ export function getHealthAdapter(): Promise<HealthSourceAdapter | null> {
 }
 
 let activeService: StepSyncService | null = null;
+let activeApi: ApiClient | null = null;
+let backgroundApi: ApiClient | null = null;
+
+/** API client for background runs (the foreground one when the app is alive). */
+export function getBackgroundApi(): ApiClient | null {
+  return activeApi ?? backgroundApi;
+}
 const queue = new StepSyncQueue(asyncKeyValueStorage);
 
 /** Builds a sync service over the app's own (authenticated) ApiClient. */
 export async function createStepSyncService(api: ApiClient): Promise<StepSyncService | null> {
+  activeApi = api;
   const adapter = await getHealthAdapter();
   return adapter ? new StepSyncService({ adapter, api, queue }) : null;
 }
@@ -46,5 +54,6 @@ export async function getBackgroundStepSyncService(): Promise<StepSyncService | 
   });
   await session.restore();
   if (session.getState().status !== 'signedIn') return null;
-  return createStepSyncService(new ApiClient({ baseUrl: API_BASE_URL, session, fetchImpl }));
+  backgroundApi = new ApiClient({ baseUrl: API_BASE_URL, session, fetchImpl });
+  return createStepSyncService(backgroundApi);
 }

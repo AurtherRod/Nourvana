@@ -2,6 +2,7 @@ import {
   POLICY_VERSION,
   TIER_THRESHOLDS,
   bmiCategory,
+  computeScore,
   computeBmi,
   nextTier,
   streakMultiplier,
@@ -11,7 +12,9 @@ import {
   type ConsentRequest,
   type ConsentState,
   type Language,
-  type ManualLogRequest,
+  type DeviceMetricsRequest,
+  type LocationBatchRequest,
+  LOCATION_RETENTION_DAYS,
   type MemberDetailsRequest,
   type NourvanaMe,
   type RewardCategory,
@@ -111,13 +114,13 @@ export async function getMe(db: Pick<Db, 'query'>, userId: string, now: Date = n
     db.query<{ balance: number }>(`SELECT balance FROM wallets WHERE user_id = $1`, [userId]),
     lifetimePoints(db, userId),
     currentStreak(db, userId, today),
-    db.query<{ steps: number; step_points: number; screen_points: number; discipline_points: number; multiplier: string; points: number }>(
-      `SELECT steps, step_points, screen_points, discipline_points, multiplier, points
+    db.query<{ steps: number; verified_steps: number; step_points: number; screen_points: number; discipline_points: number; multiplier: string; points: number }>(
+      `SELECT steps, verified_steps, step_points, screen_points, discipline_points, multiplier, points
          FROM daily_scores WHERE user_id = $1 AND day = $2::date`,
       [userId, today],
     ),
-    db.query<{ screen_minutes: number | null; sleep_minutes: number | null }>(
-      `SELECT screen_minutes, sleep_minutes FROM daily_logs WHERE user_id = $1 AND day = $2::date`,
+    db.query<{ screen_minutes: number | null; sleep_minutes: number | null; untrusted: boolean }>(
+      `SELECT screen_minutes, sleep_minutes, untrusted FROM daily_logs WHERE user_id = $1 AND day = $2::date`,
       [userId, today],
     ),
   ]);
@@ -129,6 +132,12 @@ export async function getMe(db: Pick<Db, 'query'>, userId: string, now: Date = n
   const next = nextTier(tier);
   const sc = score.rows[0];
   const screen = log.rows[0]?.screen_minutes ?? null;
+  const todayMultiplier = sc ? Number(sc.multiplier) : streakMultiplier(streak + 1);
+  const projected =
+    screen === null || log.rows[0]?.untrusted
+      ? null
+      : computeScore({ steps: 0, screenMinutes: screen, screenLimitMinutes: u.screen_limit_minutes, streakDays: 0 });
+  const pendingPoints = projected ? Math.round((projected.screenPoints + projected.disciplinePoints) * todayMultiplier) : 0;
   return {
     displayName: u.display_name ?? '',
     setupComplete: u.setup_completed_at !== null,
@@ -160,14 +169,17 @@ export async function getMe(db: Pick<Db, 'query'>, userId: string, now: Date = n
     today: {
       date: today,
       steps: sc?.steps ?? 0,
+      verifiedSteps: sc?.verified_steps ?? 0,
       screenMinutes: screen,
       sleepMinutes: log.rows[0]?.sleep_minutes ?? null,
-      appLimitHonoured: (sc?.discipline_points ?? 0) > 0,
+      appLimitHonoured: (projected?.disciplinePoints ?? 0) > 0,
       stepPoints: sc?.step_points ?? 0,
       screenPoints: sc?.screen_points ?? 0,
       disciplinePoints: sc?.discipline_points ?? 0,
-      multiplier: sc ? Number(sc.multiplier) : 1,
+      multiplier: todayMultiplier,
       points: sc?.points ?? 0,
+      pendingPoints,
+      screenVerified: !(log.rows[0]?.untrusted ?? false),
     },
   };
 }
@@ -217,29 +229,76 @@ export async function completeSetup(db: Pick<Db, 'query'>, userId: string): Prom
   await db.query(`UPDATE users SET setup_completed_at = COALESCE(setup_completed_at, now()) WHERE id = $1`, [userId]);
 }
 
-/** Manual log for today (UTC day). Updates only the fields provided, then rescoring the day. */
-export async function saveManualLog(db: Pool, userId: string, input: ManualLogRequest, now: Date = new Date()): Promise<void> {
+const DAY_MS_ = 86_400_000;
+
+/**
+ * Stores device-measured screen time and sleep for up to the last 3 UTC days, then rescoring
+ * those days. Screen time only ever grows within a day and is locked to the first device that
+ * reported it, so a second, idle phone cannot replace a busy one. Readings from a device flagged
+ * as tampered (rooted, emulator, mock location) are kept for review but never scored.
+ */
+export async function saveDeviceMetrics(db: Pool, userId: string, input: DeviceMetricsRequest, now: Date = new Date()): Promise<void> {
   const today = utcDayString(now);
-  if (input.day && input.day !== today) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'Only today can be logged.', [
-      { path: 'day', message: 'Only today can be logged.' },
-    ]);
-  }
-  if (input.steps === undefined && input.screenMinutes === undefined && input.sleepMinutes === undefined) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'Provide steps, screen time or sleep.');
+  const earliest = utcDayString(new Date(Date.parse(`${today}T00:00:00Z`) - 2 * DAY_MS_));
+  for (const d of input.days) {
+    if (d.day > today || d.day < earliest) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'Metrics can only be reported for the last 3 days.', [
+        { path: 'days', message: 'Day out of range.' },
+      ]);
+    }
   }
   await withTransaction(db, async (tx) => {
-    await tx.query(
-      `INSERT INTO daily_logs (user_id, day, manual_steps, screen_minutes, sleep_minutes)
-       VALUES ($1, $2::date, $3, $4, $5)
-       ON CONFLICT (user_id, day) DO UPDATE SET
-         manual_steps = COALESCE($3, daily_logs.manual_steps),
-         screen_minutes = COALESCE($4, daily_logs.screen_minutes),
-         sleep_minutes = COALESCE($5, daily_logs.sleep_minutes)`,
-      [userId, today, input.steps ?? null, input.screenMinutes ?? null, input.sleepMinutes ?? null],
-    );
-    await settleDay(tx, userId, today);
+    for (const d of input.days) {
+      await tx.query(
+        `INSERT INTO daily_logs (user_id, day, screen_minutes, sleep_minutes, screen_device_id, screen_reported_at, sleep_reported_at, untrusted)
+         VALUES ($1, $2::date, $3, $4, CASE WHEN $3::int IS NULL THEN NULL ELSE $5 END,
+                 CASE WHEN $3::int IS NULL THEN NULL ELSE now() END, CASE WHEN $4::int IS NULL THEN NULL ELSE now() END, $6)
+         ON CONFLICT (user_id, day) DO UPDATE SET
+           screen_minutes = CASE
+             WHEN $3::int IS NULL THEN daily_logs.screen_minutes
+             WHEN daily_logs.screen_device_id IS NOT NULL AND daily_logs.screen_device_id <> $5 THEN daily_logs.screen_minutes
+             ELSE GREATEST(COALESCE(daily_logs.screen_minutes, 0), $3) END,
+           screen_device_id = COALESCE(daily_logs.screen_device_id, CASE WHEN $3::int IS NULL THEN NULL ELSE $5 END),
+           screen_reported_at = CASE WHEN $3::int IS NULL THEN daily_logs.screen_reported_at ELSE now() END,
+           sleep_minutes = COALESCE($4, daily_logs.sleep_minutes),
+           sleep_reported_at = CASE WHEN $4::int IS NULL THEN daily_logs.sleep_reported_at ELSE now() END,
+           untrusted = daily_logs.untrusted OR $6`,
+        [userId, d.day, d.screenMinutes ?? null, d.sleepMinutes ?? null, input.deviceId, input.tamperIndicator],
+      );
+      await settleDay(tx, userId, d.day, now);
+    }
   });
+}
+
+/**
+ * Stores location fixes for step verification (last 3 days only), drops fixes older than the
+ * retention window, and rescoring the days they cover.
+ */
+export async function saveLocations(db: Pool, userId: string, input: LocationBatchRequest, now: Date = new Date()): Promise<{ stored: number }> {
+  const earliest = now.getTime() - 3 * DAY_MS_;
+  const latest = now.getTime() + 5 * 60_000;
+  const rows = input.samples.filter((s) => {
+    const t = Date.parse(s.t);
+    return t >= earliest && t <= latest;
+  });
+  const days = new Set(rows.map((s) => s.t.slice(0, 10)));
+  let stored = 0;
+  await withTransaction(db, async (tx) => {
+    for (const s of rows) {
+      const r = await tx.query(
+        `INSERT INTO location_samples (user_id, device_id, recorded_at, lat, lon, accuracy, mocked)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING`,
+        [userId, input.deviceId, s.t, s.lat, s.lon, s.accuracy, s.mocked],
+      );
+      stored += r.rowCount ?? 0;
+    }
+    await tx.query(`DELETE FROM location_samples WHERE user_id = $1 AND recorded_at < now() - make_interval(days => $2)`, [
+      userId,
+      LOCATION_RETENTION_DAYS,
+    ]);
+    for (const day of days) await settleDay(tx, userId, day, now);
+  });
+  return { stored };
 }
 
 export async function getWeekly(db: Pick<Db, 'query'>, userId: string, now: Date = new Date()): Promise<WeeklySummary> {
@@ -288,7 +347,7 @@ export async function getWeekly(db: Pick<Db, 'query'>, userId: string, now: Date
 /** Everything held about the member, for the "download my data" request. */
 export async function exportData(db: Pick<Db, 'query'>, userId: string): Promise<Record<string, unknown>> {
   const me = await getMe(db, userId);
-  const [consents, scores, logs, redemptions] = await Promise.all([
+  const [consents, scores, logs, redemptions, locations] = await Promise.all([
     db.query(`SELECT purpose, granted, policy_version, language, created_at FROM consent_log WHERE user_id = $1 ORDER BY created_at`, [userId]),
     db.query(`SELECT * FROM daily_scores WHERE user_id = $1 ORDER BY day`, [userId]),
     db.query(`SELECT * FROM daily_logs WHERE user_id = $1 ORDER BY day`, [userId]),
@@ -297,6 +356,7 @@ export async function exportData(db: Pick<Db, 'query'>, userId: string): Promise
          FROM redemptions r JOIN rewards w ON w.id = r.reward_id WHERE r.user_id = $1 ORDER BY r.created_at`,
       [userId],
     ),
+    db.query(`SELECT recorded_at, lat, lon, accuracy, mocked FROM location_samples WHERE user_id = $1 ORDER BY recorded_at`, [userId]),
   ]);
   return {
     exportedAt: new Date().toISOString(),
@@ -305,6 +365,7 @@ export async function exportData(db: Pick<Db, 'query'>, userId: string): Promise
     dailyScores: scores.rows,
     dailyLogs: logs.rows,
     redemptions: redemptions.rows,
+    locationSamples: locations.rows,
   };
 }
 

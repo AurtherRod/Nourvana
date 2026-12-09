@@ -5,6 +5,8 @@ export interface HealthSourceAdapter {
   readonly dataSource: DataSource;
   /** Asks the user for read access. Resolves true when step data may be read. */
   requestPermission(): Promise<boolean>;
+  /** Whether read access is currently granted (no prompt). */
+  hasPermission(): Promise<boolean>;
   /** Whether this source can supply steps on this device right now. */
   isAvailable(): Promise<boolean>;
   /** Total steps for the current local day. */

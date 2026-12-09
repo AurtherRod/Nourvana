@@ -20,6 +20,7 @@ const DOCS: Record<string, Doc> = {
     title: 'Privacy Policy',
     sections: [
       { heading: 'What we collect', body: 'Name, date of birth, sex, height, weight, city and country; steps, sleep and screen time you sync or log; reward categories; and your claims.' },
+      { heading: 'Location', body: 'While you use the club, your phone records a location point after every ~20 m you move. We use it only to check that counted steps were really walked (not a shaken phone or a vehicle). Points are kept for 30 days, then deleted, and are never shared with partners. Location from fake-location apps is ignored.' },
       { heading: 'Why we use it', body: 'To run your account, calculate your daily score, streak and tier, show your BMI, and filter rewards. BMI is shown to you only and is never part of your score or tier.' },
       { heading: 'Partners', body: 'Only if you opt in, we send a reward partner a one-time redemption token when you claim. With partner sharing off, you get a coupon code or link and nothing about you is passed on.' },
       { heading: 'Your rights', body: 'You can access, download, correct or delete your data, and withdraw consent at any time from Profile, Privacy and consent.' },

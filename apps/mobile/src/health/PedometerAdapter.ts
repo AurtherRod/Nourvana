@@ -9,6 +9,7 @@ import { startOfLocalDay, type HealthSourceAdapter } from './types';
 export interface PedometerClient {
   isAvailable(): Promise<boolean>;
   requestPermission(): Promise<boolean>;
+  hasPermission(): Promise<boolean>;
   /** Calls `onSteps` with the number of new steps since the previous call. Returns unsubscribe. */
   subscribe(onSteps: (newSteps: number) => void): () => void;
 }
@@ -76,6 +77,9 @@ export class PedometerAdapter implements HealthSourceAdapter {
       .catch(() => undefined);
   }
 
+  hasPermission(): Promise<boolean> {
+    return this.client.hasPermission();
+  }
   requestPermission(): Promise<boolean> {
     return this.client.requestPermission();
   }

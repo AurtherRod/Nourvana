@@ -3,6 +3,9 @@ import type { PedometerClient } from '../PedometerAdapter';
 
 export const pedometerClient: PedometerClient = {
   isAvailable: () => Pedometer.isAvailableAsync(),
+  async hasPermission() {
+    return (await Pedometer.getPermissionsAsync()).granted;
+  },
   async requestPermission() {
     // Skip the request when already granted: requestPermissionsAsync can hang on Android in that case.
     if ((await Pedometer.getPermissionsAsync()).granted) return true;

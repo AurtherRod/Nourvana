@@ -110,7 +110,7 @@ export default function WalletScreen() {
           txs.loading ? (
             <ActivityIndicator color={c.primary} style={{ marginTop: 24 }} />
           ) : (
-            <EmptyState icon="receipt-outline" title="No activity yet" message="Log today or go for a walk to earn your first points." />
+            <EmptyState icon="receipt-outline" title="No activity yet" message="Go for a walk: your steps sync on their own and your first points appear here." />
           )
         }
         ListFooterComponent={

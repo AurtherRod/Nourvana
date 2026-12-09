@@ -26,6 +26,13 @@ export class FallbackAdapter implements HealthSourceAdapter {
     return primaryOk || fallbackOk;
   }
 
+  async hasPermission(): Promise<boolean> {
+    const [p, f] = await Promise.all([
+      this.primary.hasPermission().catch(() => false),
+      this.fallback.hasPermission().catch(() => false),
+    ]);
+    return p || f;
+  }
   async isAvailable(): Promise<boolean> {
     const [p, f] = await Promise.all([
       this.primary.isAvailable().catch(() => false),

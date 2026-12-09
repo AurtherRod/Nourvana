@@ -90,7 +90,7 @@ export async function getAdminMember(db: Pick<Db, 'query'>, userId: string): Pro
   );
   const row = exists.rows[0];
   if (!row || row.deleted_at) throw new AppError(404, 'USER_NOT_FOUND', 'User not found.');
-  const [me, consent, log] = await Promise.all([
+  const [me, consent, log, days] = await Promise.all([
     getMe(db, userId),
     getConsent(db, userId),
     db.query<{ purpose: 'required' | 'partner_sharing'; granted: boolean; policy_version: string; language: 'en' | 'hi' | 'bn'; created_at: Date }>(
@@ -98,8 +98,22 @@ export async function getAdminMember(db: Pick<Db, 'query'>, userId: string): Pro
         WHERE user_id = $1 ORDER BY created_at DESC, id DESC LIMIT 50`,
       [userId],
     ),
+    db.query<{ date: string; steps: number; verified_steps: number; points: number; screen_minutes: number | null; untrusted: boolean | null }>(
+      `SELECT to_char(s.day, 'YYYY-MM-DD') AS date, s.steps, s.verified_steps, s.points, l.screen_minutes, l.untrusted
+         FROM daily_scores s LEFT JOIN daily_logs l ON l.user_id = s.user_id AND l.day = s.day
+        WHERE s.user_id = $1 ORDER BY s.day DESC LIMIT 7`,
+      [userId],
+    ),
   ]);
   return {
+    recentDays: days.rows.map((d) => ({
+      date: d.date,
+      steps: d.steps,
+      verifiedSteps: d.verified_steps,
+      screenMinutes: d.screen_minutes,
+      points: d.points,
+      untrusted: d.untrusted ?? false,
+    })),
     tier: me.tier,
     lifetimePoints: me.lifetimePoints,
     balance: me.balance,

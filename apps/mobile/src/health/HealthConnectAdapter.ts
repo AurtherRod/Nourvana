@@ -15,6 +15,7 @@ export interface HealthConnectClient {
   /** True when the Health Connect SDK is installed and ready. */
   isSdkAvailable(): Promise<boolean>;
   requestStepReadPermission(): Promise<boolean>;
+  hasStepReadPermission(): Promise<boolean>;
   /** De-duplicated aggregate step total between two dates. */
   getStepTotal(from: Date, to: Date): Promise<number>;
   /** Reads all step records (handles paging) in the range. */
@@ -36,6 +37,9 @@ export class HealthConnectAdapter implements HealthSourceAdapter {
     return this.client.requestStepReadPermission();
   }
 
+  hasPermission(): Promise<boolean> {
+    return this.client.hasStepReadPermission();
+  }
   isAvailable(): Promise<boolean> {
     return this.client.isSdkAvailable();
   }

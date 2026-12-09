@@ -141,17 +141,50 @@ export const ConsentStateSchema = z.object({
 export type ConsentState = z.infer<typeof ConsentStateSchema>;
 
 /* ---------- Logging and dashboard ---------- */
-export const ManualLogRequestSchema = z.object({
-  day: IsoDateSchema.optional(),
-  steps: z.number().int().min(0).max(200_000).optional(),
-  screenMinutes: z.number().int().min(0).max(1440).optional(),
-  sleepMinutes: z.number().int().min(0).max(1440).optional(),
+/** Device-measured daily metrics (never typed by the member). Up to the last 3 UTC days. */
+export const DeviceMetricsRequestSchema = z.object({
+  deviceId: z.string().min(1).max(200),
+  tamperIndicator: z.boolean(),
+  days: z
+    .array(
+      z.object({
+        day: IsoDateSchema,
+        /** Total foreground app time from Android Usage access; omitted where unavailable (iOS). */
+        screenMinutes: z.number().int().min(0).max(1440).optional(),
+        /** Asleep time ending on this day, from Health Connect / HealthKit (manual entries excluded). */
+        sleepMinutes: z.number().int().min(0).max(1440).optional(),
+      }),
+    )
+    .min(1)
+    .max(3),
 });
-export type ManualLogRequest = z.infer<typeof ManualLogRequestSchema>;
+export type DeviceMetricsRequest = z.infer<typeof DeviceMetricsRequestSchema>;
+
+/** Location fixes recorded during the day, used only to verify steps were walked. */
+export const LOCATION_RETENTION_DAYS = 30;
+export const LocationBatchRequestSchema = z.object({
+  deviceId: z.string().min(1).max(200),
+  samples: z
+    .array(
+      z.object({
+        t: IsoTimestampSchema,
+        lat: z.number().min(-90).max(90),
+        lon: z.number().min(-180).max(180),
+        accuracy: z.number().min(0).max(10_000),
+        mocked: z.boolean(),
+      }),
+    )
+    .min(1)
+    .max(2000),
+});
+export type LocationBatchRequest = z.infer<typeof LocationBatchRequestSchema>;
 
 export const TodaySchema = z.object({
   date: IsoDateSchema,
+  /** Steps the phone measured. */
   steps: z.number().int(),
+  /** Measured steps that location confirms were walked; only these earn points. */
+  verifiedSteps: z.number().int(),
   screenMinutes: z.number().int().nullable(),
   sleepMinutes: z.number().int().nullable(),
   appLimitHonoured: z.boolean(),
@@ -160,6 +193,13 @@ export const TodaySchema = z.object({
   disciplinePoints: z.number().int(),
   multiplier: z.number(),
   points: z.number().int(),
+  /**
+   * Screen and discipline points the member is on track for today. They are paid only after the
+   * day ends, from the device's final screen time, so they cannot be claimed early.
+   */
+  pendingPoints: z.number().int(),
+  /** False when today's screen time came from a device flagged as tampered (rooted, emulator). */
+  screenVerified: z.boolean(),
 });
 export type Today = z.infer<typeof TodaySchema>;
 
@@ -265,6 +305,9 @@ export const AdminMemberSchema = z.object({
   inviteCode: z.string().nullable(),
   invitedBy: z.string().nullable(),
   consent: ConsentStateSchema,
+  recentDays: z.array(
+    z.object({ date: IsoDateSchema, steps: z.number().int(), verifiedSteps: z.number().int(), screenMinutes: z.number().int().nullable(), points: z.number().int(), untrusted: z.boolean() }),
+  ),
   consentLog: z.array(
     z.object({ purpose: z.enum(['required', 'partner_sharing']), granted: z.boolean(), policyVersion: z.string(), language: LanguageSchema, createdAt: IsoTimestampSchema }),
   ),

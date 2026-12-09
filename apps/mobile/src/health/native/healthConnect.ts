@@ -1,5 +1,6 @@
 import {
   aggregateRecord,
+  getGrantedPermissions,
   getSdkStatus,
   initialize,
   readRecords,
@@ -10,6 +11,7 @@ import {
 import type { HealthConnectClient } from '../HealthConnectAdapter';
 
 const STEPS_READ = { accessType: 'read', recordType: 'Steps' } as const;
+const SLEEP_READ = { accessType: 'read', recordType: 'SleepSession' } as const;
 
 export async function isHealthConnectAvailable(): Promise<boolean> {
   try {
@@ -23,8 +25,18 @@ export const healthConnectClient: HealthConnectClient = {
   isSdkAvailable: isHealthConnectAvailable,
   async requestStepReadPermission() {
     if (!(await initialize())) return false;
-    const granted = await requestPermission([STEPS_READ]);
+    // Sleep is asked for alongside steps; only steps are required to use the app.
+    const granted = await requestPermission([STEPS_READ, SLEEP_READ]);
     return granted.some((p) => 'recordType' in p && p.recordType === 'Steps');
+  },
+  async hasStepReadPermission() {
+    try {
+      if (!(await initialize())) return false;
+      const granted = await getGrantedPermissions();
+      return granted.some((p) => 'recordType' in p && p.recordType === 'Steps' && p.accessType === 'read');
+    } catch {
+      return false;
+    }
   },
   async getStepTotal(from, to) {
     const result = await aggregateRecord({

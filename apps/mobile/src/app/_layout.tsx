@@ -8,6 +8,10 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from '../ui/ThemeContext';
 import { AuthProvider, useAuth } from '../auth/AuthContext';
 import { MemberProvider, useMember } from '../member/MemberContext';
+import { startWalkTracking, stopWalkTracking } from '../location/tracking';
+import { accessComplete } from '../metrics/access';
+import { AccessRequired } from '../metrics/AccessRequired';
+import { useAccess } from '../metrics/useAccess';
 import { Button } from '../ui/kit';
 import { BrandMark } from '../ui/nv';
 import { setStepPermissionRequester } from '../onboarding/providers';
@@ -57,6 +61,17 @@ function AuthGate() {
   }, [fontError]);
   const fontsReady = fontsLoaded || fontError !== null;
   const setupComplete = member.me?.setupComplete ?? false;
+  // After setup, required data access is checked continuously; missing access locks the app.
+  const { access, recheck } = useAccess(state.status === 'signedIn' && setupComplete);
+  // Walk tracking runs whenever a member is in and location access is on.
+  const trackWalks = state.status === 'signedIn' && setupComplete && access?.location === true;
+  useEffect(() => {
+    if (trackWalks) void startWalkTracking();
+  }, [trackWalks]);
+  useEffect(() => {
+    if (state.status === 'signedOut') void stopWalkTracking();
+  }, [state.status]);
+
   useEffect(() => {
     if (state.status === 'loading' || resolvingMember || !fontsReady) return;
     if (state.status === 'signedOut') {
@@ -89,6 +104,9 @@ function AuthGate() {
         <Button title="Try again" onPress={() => void member.refresh()} />
       </View>
     );
+  }
+  if (state.status === 'signedIn' && setupComplete && access && !accessComplete(access) && !inLegal) {
+    return <AccessRequired access={access} onRecheck={recheck} />;
   }
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>

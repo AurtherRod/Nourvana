@@ -604,6 +604,36 @@ function MemberSection({ base }: { base: string }) {
           <strong>{m.invitedBy ?? '–'}</strong>
         </div>
       </div>
+      {m.recentDays.length > 0 ? (
+        <>
+          <h3>Last 7 days</h3>
+          <table aria-label="Recent days">
+            <thead>
+              <tr>
+                <th>Day</th>
+                <th>Measured steps</th>
+                <th>GPS-verified</th>
+                <th>Screen</th>
+                <th>Points</th>
+              </tr>
+            </thead>
+            <tbody>
+              {m.recentDays.map((d) => (
+                <tr key={d.date}>
+                  <td>{d.date}</td>
+                  <td>{d.steps.toLocaleString('en-IN')}</td>
+                  <td>
+                    {d.verifiedSteps.toLocaleString('en-IN')}
+                    {d.steps > 0 ? ` (${Math.round((d.verifiedSteps / d.steps) * 100)}%)` : ''}
+                  </td>
+                  <td>{d.screenMinutes === null ? '–' : `${d.screenMinutes} min`}{d.untrusted ? ' · untrusted device' : ''}</td>
+                  <td>{d.points.toLocaleString('en-IN')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      ) : null}
       <h3>Consent</h3>
       <div className="member-grid">
         <div>

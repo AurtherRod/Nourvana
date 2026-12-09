@@ -134,6 +134,8 @@ export async function anonymizeUser(tx: Queryable, userId: string): Promise<void
     `UPDATE users
         SET email = NULL, password_hash = NULL, display_name = NULL, avatar_url = NULL,
             mfa_secret = NULL, mfa_enabled = false,
+            date_of_birth = NULL, sex = NULL, height_cm = NULL, weight_kg = NULL,
+            city = NULL, country = NULL, invite_code = NULL,
             deleted_at = COALESCE(deleted_at, now())
       WHERE id = $1`,
     [userId],
@@ -142,5 +144,8 @@ export async function anonymizeUser(tx: Queryable, userId: string): Promise<void
   await tx.query(`DELETE FROM social_identities WHERE user_id = $1`, [userId]);
   await tx.query(`DELETE FROM notification_settings WHERE user_id = $1`, [userId]);
   await tx.query(`DELETE FROM notification_failures WHERE user_id = $1`, [userId]);
+  // Health and location data. The consent log is kept as the record of what was agreed.
+  await tx.query(`DELETE FROM location_samples WHERE user_id = $1`, [userId]);
+  await tx.query(`DELETE FROM daily_logs WHERE user_id = $1`, [userId]);
   await revokeAllRefreshTokens(tx, userId);
 }

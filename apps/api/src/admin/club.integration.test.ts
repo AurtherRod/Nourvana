@@ -95,7 +95,15 @@ describeDb('admin club routes', () => {
     await app.inject({ method: 'POST', url: '/me/consent', headers: h, payload: { language: 'bn', required: true, partnerSharing: true } });
     await app.inject({ method: 'PUT', url: '/me/details', headers: h, payload: { displayName: 'M', dateOfBirth: '1990-01-01', sex: 'male', heightCm: 175, weightKg: 70, city: 'Dhaka', country: 'Bangladesh' } });
     await app.inject({ method: 'PUT', url: '/me/categories', headers: h, payload: { categories: ['travel'] } });
-    await app.inject({ method: 'POST', url: '/me/log', headers: h, payload: { steps: 11_000 } });
+    const base = Date.parse(`${new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)}T01:00:00Z`);
+    await app.inject({
+      method: 'POST', url: '/steps', headers: h,
+      payload: { intervals: [0, 1].map((i) => ({ startTime: new Date(base + i * 3_600_000).toISOString(), endTime: new Date(base + (i + 1) * 3_600_000).toISOString(), steps: 5_500, dataSource: 'healthkit', deviceId: 'p', manualEntry: false, tamperIndicator: false })) },
+    });
+    const samples = [];
+    for (let sec = 0; sec <= 7_200; sec += 30) samples.push({ t: new Date(base + sec * 1000).toISOString(), lat: 23.8 + (1.4 * sec) / 111_195, lon: 90.4, accuracy: 8, mocked: false });
+    await app.inject({ method: 'POST', url: '/me/locations', headers: h, payload: { deviceId: 'p', samples } });
+    await app.inject({ method: 'POST', url: '/me/device-metrics', headers: h, payload: { deviceId: 'p', tamperIndicator: false, days: [{ day: new Date().toISOString().slice(0, 10), sleepMinutes: 400 }] } });
     const m = (await app.inject({ method: 'GET', url: `/admin/users/${body.user.id}/member`, headers: support })).json();
     expect(m).toMatchObject({ tier: 'rise', categories: ['travel'], consent: { required: true, partnerSharing: true, language: 'bn' }, bmi: { value: 22.9, category: 'healthy' } });
     expect(m.consentLog).toHaveLength(2);

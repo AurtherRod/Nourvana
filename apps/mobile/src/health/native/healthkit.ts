@@ -1,4 +1,5 @@
 import {
+  HKCategoryTypeIdentifier,
   isHealthDataAvailable,
   queryQuantitySamples,
   queryStatisticsForQuantity,
@@ -13,7 +14,7 @@ const STEP_COUNT = HKQuantityTypeIdentifier.stepCount;
 
 export const healthKitClient: HealthKitClient = {
   isAvailable: () => isHealthDataAvailable(),
-  requestStepReadAuthorization: () => requestAuthorization([STEP_COUNT]),
+  requestStepReadAuthorization: () => requestAuthorization([STEP_COUNT, HKCategoryTypeIdentifier.sleepAnalysis]),
   async getStepTotal(from, to) {
     const stats = await queryStatisticsForQuantity(STEP_COUNT, [HKStatisticsOptions.cumulativeSum], from, to, HKUnits.Count);
     return stats.sumQuantity?.quantity ?? 0;

@@ -39,6 +39,13 @@ export class HealthKitAdapter implements HealthSourceAdapter {
     return this.client.requestStepReadAuthorization();
   }
 
+  /**
+   * iOS never reveals whether read access was granted. Re-requesting is silent after the first
+   * prompt, so this confirms the request was made; denied access simply yields no data (no points).
+   */
+  hasPermission(): Promise<boolean> {
+    return this.client.requestStepReadAuthorization();
+  }
   isAvailable(): Promise<boolean> {
     return this.client.isAvailable();
   }

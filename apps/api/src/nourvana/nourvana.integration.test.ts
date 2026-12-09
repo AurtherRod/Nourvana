@@ -48,6 +48,34 @@ describeDb('Nourvana Club', () => {
   };
   const call = (method: 'GET' | 'POST' | 'PUT', url: string, h: H, payload?: unknown) =>
     app.inject({ method, url, headers: h, ...(payload ? { payload } : {}) });
+  const DAY = 86_400_000;
+  const dayStr = (offset: number) => new Date(Date.now() + offset * DAY).toISOString().slice(0, 10);
+  /** Synced step intervals on yesterday's UTC day (1h each, under the 4 steps/s limit). */
+  const syncSteps = (h: H, total: number, manualEntry = false, startHour = 1) => {
+    const base = Date.parse(`${dayStr(-1)}T${String(startHour).padStart(2, '0')}:00:00Z`);
+    const intervals = [];
+    for (let i = 0, left = total; left > 0; i++, left -= 10_000) {
+      intervals.push({
+        startTime: new Date(base + i * 3_600_000).toISOString(),
+        endTime: new Date(base + (i + 1) * 3_600_000).toISOString(),
+        steps: Math.min(10_000, left), dataSource: 'healthkit', deviceId: 'phone-1', manualEntry, tamperIndicator: false,
+      });
+    }
+    return call('POST', '/steps', h, { intervals });
+  };
+  const metrics = (h: H, days: Array<{ day: string; screenMinutes?: number; sleepMinutes?: number }>, deviceId = 'phone-1', tamperIndicator = false) =>
+    call('POST', '/me/device-metrics', h, { deviceId, tamperIndicator, days });
+  /** A GPS track on yesterday's UTC day: one fix every 30 s at `speed` m/s heading north. */
+  const walk = (h: H, startHour: number, minutes: number, speed = 1.4, mocked = false) => {
+    const base = Date.parse(`${dayStr(-1)}T${String(startHour).padStart(2, '0')}:00:00Z`);
+    const samples = [];
+    for (let sec = 0; sec <= minutes * 60; sec += 30) {
+      samples.push({ t: new Date(base + sec * 1000).toISOString(), lat: 22.5 + (speed * sec) / 111_195, lon: 88.3, accuracy: 8, mocked });
+    }
+    return call('POST', '/me/locations', h, { deviceId: 'phone-1', samples });
+  };
+  const yesterdayScore = async (id: string) =>
+    (await pool.query(`SELECT steps, verified_steps, step_points, screen_points, discipline_points, points FROM daily_scores WHERE user_id = $1 AND day = $2::date`, [id, dayStr(-1)])).rows[0];
   const details = {
     displayName: 'Asha', dateOfBirth: '1995-04-10', sex: 'female', heightCm: 160, weightKg: 62,
     city: 'Kolkata', country: 'India',
@@ -96,24 +124,77 @@ describeDb('Nourvana Club', () => {
     expect(log.rows).toEqual([{ purpose: 'partner_sharing', granted: false }, { purpose: 'required', granted: true }]);
   });
 
-  it('scores a manual log, pays only increases, and adds the discipline bonus', async () => {
+  it('scores steps only from synced records; manual entry and the old /me/log are refused', async () => {
+    const u = await member();
+    expect((await call('POST', '/me/log', u.h, { steps: 8_000 })).statusCode).toBe(404);
+    await syncSteps(u.h, 3_000, true, 20); // health app record typed by hand: rejected by the validator
+    expect(await yesterdayScore(u.id)).toBeUndefined();
+    await syncSteps(u.h, 8_000);
+    // Measured, but nothing shows the member walking yet: no points.
+    expect(await yesterdayScore(u.id)).toMatchObject({ steps: 8_000, verified_steps: 0, step_points: 0, points: 0 });
+    // The walk's GPS track arrives (1 h at 1.4 m/s ≈ 5 km): all 8,000 steps are verified.
+    expect((await walk(u.h, 1, 60)).json().stored).toBe(121);
+    expect(await yesterdayScore(u.id)).toMatchObject({ steps: 8_000, verified_steps: 8_000, step_points: 800, points: 840 });
+    expect((await call('GET', '/me', u.h)).json().balance).toBe(840);
+    // Re-sending the same fixes is a no-op.
+    expect((await walk(u.h, 1, 60)).json().stored).toBe(0);
+  });
+
+  it('does not credit steps taken standing still, in a vehicle, or with a fake location', async () => {
+    const still = await member();
+    await syncSteps(still.h, 6_000);
+    await walk(still.h, 1, 60, 0);
+    expect(await yesterdayScore(still.id)).toMatchObject({ verified_steps: 0, points: 0 });
+    const car = await member();
+    await syncSteps(car.h, 6_000);
+    await walk(car.h, 1, 60, 15);
+    expect(await yesterdayScore(car.id)).toMatchObject({ verified_steps: 0, points: 0 });
+    const fake = await member();
+    await syncSteps(fake.h, 6_000);
+    await walk(fake.h, 1, 60, 1.4, true);
+    expect(await yesterdayScore(fake.id)).toMatchObject({ verified_steps: 0, points: 0 });
+  });
+
+  it('keeps location fixes out of range or older than retention away, and deletes them with the account', async () => {
+    const u = await member();
+    const old = new Date(Date.now() - 5 * DAY).toISOString();
+    expect((await call('POST', '/me/locations', u.h, { deviceId: 'p', samples: [{ t: old, lat: 1, lon: 1, accuracy: 5, mocked: false }] })).json().stored).toBe(0);
+    await walk(u.h, 1, 5);
+    const count = async () => Number((await pool.query(`SELECT count(*) FROM location_samples WHERE user_id = $1`, [u.id])).rows[0].count);
+    expect(await count()).toBe(11);
+    expect((await app.inject({ method: 'DELETE', url: '/profile', headers: u.h })).statusCode).toBe(204);
+    expect(await count()).toBe(0);
+  });
+
+  it('pays screen and discipline points only after the day ends, from trusted device readings', async () => {
     const u = await member();
     await call('PUT', '/me/app-limit', u.h, { screenLimitMinutes: 120 });
-    let me = (await call('POST', '/me/log', u.h, { steps: 8_000 })).json();
-    // 800 step points with a first-day 1.05x streak.
-    expect(me.today).toMatchObject({ steps: 8_000, stepPoints: 800, multiplier: 1.05, points: 840 });
-    expect(me.balance).toBe(840);
-    me = (await call('POST', '/me/log', u.h, { screenMinutes: 100, sleepMinutes: 420 })).json();
-    // 800 + 400 screen + 150 discipline = 1350 * 1.05
-    expect(me.today).toMatchObject({ screenPoints: 400, disciplinePoints: 150, points: 1418, appLimitHonoured: true });
-    expect(me.balance).toBe(1418);
-    expect(me.tier).toBe('rise');
-    me = (await call('POST', '/me/log', u.h, { steps: 1_000 })).json();
-    expect(me.balance).toBe(1418); // lowering an entry never claws back points
-    expect(me.streakDays).toBe(1);
-    const weekly = (await call('GET', '/me/weekly', u.h)).json();
-    expect(weekly.days).toHaveLength(7);
-    expect(weekly.averageSleepMinutes).toBe(420);
+    // Today: shown as pending, nothing paid yet (0 minutes at breakfast must not pay 600 points).
+    let me = (await metrics(u.h, [{ day: dayStr(0), screenMinutes: 100, sleepMinutes: 420 }])).json();
+    expect(me.today).toMatchObject({ screenPoints: 0, disciplinePoints: 0, points: 0, sleepMinutes: 420, appLimitHonoured: true });
+    expect(me.today.pendingPoints).toBe(Math.round(550 * me.today.multiplier));
+    expect(me.balance).toBe(0);
+    // Yesterday is closed: 400 screen + 150 discipline, x1.05 on a first day.
+    me = (await metrics(u.h, [{ day: dayStr(-1), screenMinutes: 100 }])).json();
+    expect(await yesterdayScore(u.id)).toMatchObject({ screen_points: 400, discipline_points: 150, points: 578 });
+    // Screen time never goes down, and a second device cannot overwrite the first.
+    await metrics(u.h, [{ day: dayStr(-1), screenMinutes: 30 }]);
+    await metrics(u.h, [{ day: dayStr(-1), screenMinutes: 5 }], 'idle-tablet');
+    expect(await yesterdayScore(u.id)).toMatchObject({ screen_points: 400 });
+    // Going over the limit later in the (closed) day removes nothing already paid but adds nothing.
+    await metrics(u.h, [{ day: dayStr(-1), screenMinutes: 200 }]);
+    expect((await call('GET', '/me', u.h)).json().balance).toBe(578);
+  });
+
+  it('never scores readings from a tampered device and rejects days out of range', async () => {
+    const u = await member();
+    await metrics(u.h, [{ day: dayStr(-2), screenMinutes: 0 }], 'rooted', true);
+    const row = (await pool.query(`SELECT screen_points FROM daily_scores WHERE user_id = $1 AND day = $2::date`, [u.id, dayStr(-2)])).rows[0];
+    expect(row.screen_points).toBe(0);
+    await metrics(u.h, [{ day: dayStr(0), screenMinutes: 10 }], 'rooted', true);
+    expect((await call('GET', '/me', u.h)).json().today).toMatchObject({ screenVerified: false, pendingPoints: 0, appLimitHonoured: false });
+    expect((await metrics(u.h, [{ day: dayStr(-3), screenMinutes: 10 }])).statusCode).toBe(400);
+    expect((await metrics(u.h, [{ day: dayStr(1), screenMinutes: 10 }])).statusCode).toBe(400);
   });
 
   it('builds a streak from consecutive logged days', async () => {
@@ -123,7 +204,7 @@ describeDb('Nourvana Club', () => {
       const day = new Date(today.getTime() - d * 86_400_000).toISOString().slice(0, 10);
       await pool.query(`INSERT INTO daily_scores (user_id, day, streak_days) VALUES ($1, $2, $3)`, [u.id, day, 4 - d]);
     }
-    const me = (await call('POST', '/me/log', u.h, { steps: 1_000 })).json();
+    const me = (await metrics(u.h, [{ day: dayStr(0), sleepMinutes: 400 }])).json();
     expect(me.streakDays).toBe(4);
     expect(me.today.multiplier).toBe(1.2);
   });
@@ -142,7 +223,8 @@ describeDb('Nourvana Club', () => {
     const u = await member();
     await call('POST', '/me/consent', u.h, { language: 'en', required: true, partnerSharing: false });
     await call('PUT', '/me/categories', u.h, { categories: ['food_beverage', 'travel'] });
-    await call('POST', '/me/log', u.h, { steps: 12_000 });
+    await syncSteps(u.h, 12_000);
+    await walk(u.h, 1, 120);
     const list = (await call('GET', '/rewards', u.h)).json();
     const ids = list.items.map((r: { id: string }) => r.id);
     expect(ids).toContain(open);

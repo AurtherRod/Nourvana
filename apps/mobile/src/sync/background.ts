@@ -1,6 +1,8 @@
 import * as BackgroundFetch from 'expo-background-fetch';
 import * as TaskManager from 'expo-task-manager';
-import { getBackgroundStepSyncService } from './runtime';
+import { uploadFixes } from '../location/tracking';
+import { syncDeviceMetrics } from '../metrics/sync';
+import { getBackgroundApi, getBackgroundStepSyncService } from './runtime';
 
 export const STEP_SYNC_TASK = 'fitbro.step-sync';
 const MIN_INTERVAL_SECONDS = 15 * 60;
@@ -11,6 +13,11 @@ TaskManager.defineTask(STEP_SYNC_TASK, async () => {
     const service = await getBackgroundStepSyncService();
     if (!service) return BackgroundFetch.BackgroundFetchResult.NoData;
     const result = await service.sync();
+    const api = getBackgroundApi();
+    if (api) {
+      await uploadFixes(api);
+      await syncDeviceMetrics(api);
+    }
     if (result.error) return BackgroundFetch.BackgroundFetchResult.Failed;
     return result.submitted > 0 ? BackgroundFetch.BackgroundFetchResult.NewData : BackgroundFetch.BackgroundFetchResult.NoData;
   } catch {

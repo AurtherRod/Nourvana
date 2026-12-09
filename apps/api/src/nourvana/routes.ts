@@ -8,7 +8,8 @@ import {
   ConsentRequestSchema,
   ConsentStateSchema,
   InviteCheckQuerySchema,
-  ManualLogRequestSchema,
+  DeviceMetricsRequestSchema,
+  LocationBatchRequestSchema,
   MemberDetailsRequestSchema,
   NourvanaMeSchema,
   PartnerConsentRequestSchema,
@@ -19,7 +20,8 @@ import {
   type BodyUpdateRequest,
   type CategoriesRequest,
   type ConsentRequest,
-  type ManualLogRequest,
+  type DeviceMetricsRequest,
+  type LocationBatchRequest,
   type MemberDetailsRequest,
 } from '@fitbro/shared';
 import { requireAuth } from '../auth/middleware.js';
@@ -40,7 +42,8 @@ import {
   saveCategories,
   saveConsent,
   saveDetails,
-  saveManualLog,
+  saveDeviceMetrics,
+  saveLocations,
   setPartnerConsent,
 } from './service.js';
 
@@ -142,12 +145,17 @@ export function registerNourvanaRoutes({ app, registry, db, jwtSecret, rateLimit
     },
   });
   defineRoute(app, registry, {
-    method: 'post', path: '/me/log', summary: 'Manual log for today: steps, screen time, sleep',
-    body: ManualLogRequestSchema, responses: { 200: NourvanaMeSchema }, preHandler: [auth],
+    method: 'post', path: '/me/device-metrics', summary: 'Device-measured screen time and sleep for the last 3 days',
+    body: DeviceMetricsRequestSchema, responses: { 200: NourvanaMeSchema }, preHandler: [auth],
     handler: async (req) => {
-      await saveManualLog(db, uid(req), req.body as ManualLogRequest);
+      await saveDeviceMetrics(db, uid(req), req.body as DeviceMetricsRequest);
       return getMe(db, uid(req));
     },
+  });
+  defineRoute(app, registry, {
+    method: 'post', path: '/me/locations', summary: 'Location fixes used only to verify steps were walked (kept 30 days)',
+    body: LocationBatchRequestSchema, responses: { 200: z.object({ stored: z.number().int() }) }, preHandler: [auth],
+    handler: async (req) => saveLocations(db, uid(req), req.body as LocationBatchRequest),
   });
   defineRoute(app, registry, {
     method: 'get', path: '/me/weekly', summary: 'Weekly summary and growth percentage',

@@ -1,21 +1,20 @@
-import { NourvanaMeSchema, SCORE_RULES, TIER_LABELS, TIER_THRESHOLDS, WeeklySummarySchema, streakMultiplier } from '@fitbro/shared';
+import { SCORE_RULES, TIER_LABELS, TIER_THRESHOLDS, WeeklySummarySchema, streakMultiplier } from '@fitbro/shared';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../../auth/AuthContext';
-import { describeAuthError } from '../../auth/forms';
 import { useTodaySteps, type HealthSourceAdapter } from '../../health';
 import { BMI_LABELS } from '../../member/copy';
 import { formatMinutes } from '../../member/format';
 import { useMember } from '../../member/MemberContext';
+import { syncDeviceMetrics } from '../../metrics/sync';
 import { getHealthAdapter } from '../../sync/runtime';
 import { AnimatedNumber } from '../../ui/AnimatedNumber';
 import { ErrorText } from '../../ui/components';
 import { FadeIn } from '../../ui/FadeIn';
 import { useLoadOnFocus } from '../../ui/hooks';
-import { Banner, Button, Card, ProgressBar, ProgressRing, Screen, SectionTitle, TextField, tap, type IconName } from '../../ui/kit';
+import { Card, ProgressBar, ProgressRing, Screen, SectionTitle, type IconName } from '../../ui/kit';
 import { TierBadge } from '../../ui/nv';
 import { TIER_COLORS } from '../../ui/theme';
 import { makeStyles, useTheme } from '../../ui/ThemeContext';
@@ -46,83 +45,6 @@ function Metric({ icon, label, value, hint, onPress }: { icon: IconName; label: 
   );
 }
 
-function LogSheet({ visible, onClose, initial }: { visible: boolean; onClose: () => void; initial: { steps: number; screen: number | null; sleep: number | null } }) {
-  const { api } = useAuth();
-  const member = useMember();
-  const st = useStyles();
-  const { colors: c } = useTheme();
-  const insets = useSafeAreaInsets();
-  const [steps, setSteps] = useState('');
-  const [screenH, setScreenH] = useState('');
-  const [screenM, setScreenM] = useState('');
-  const [sleepH, setSleepH] = useState('');
-  const [sleepM, setSleepM] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (!visible) return;
-    setError(null);
-    setSteps(initial.steps ? String(initial.steps) : '');
-    setScreenH(initial.screen !== null ? String(Math.floor(initial.screen / 60)) : '');
-    setScreenM(initial.screen !== null ? String(initial.screen % 60) : '');
-    setSleepH(initial.sleep !== null ? String(Math.floor(initial.sleep / 60)) : '');
-    setSleepM(initial.sleep !== null ? String(initial.sleep % 60) : '');
-  }, [visible, initial.steps, initial.screen, initial.sleep]);
-  const minutes = (h: string, m: string): number | undefined => (h === '' && m === '' ? undefined : (Number(h) || 0) * 60 + (Number(m) || 0));
-  const save = async () => {
-    const body = {
-      steps: steps === '' ? undefined : Number(steps),
-      screenMinutes: minutes(screenH, screenM),
-      sleepMinutes: minutes(sleepH, sleepM),
-    };
-    if (body.steps === undefined && body.screenMinutes === undefined && body.sleepMinutes === undefined) {
-      setError('Enter at least one value.');
-      return;
-    }
-    if ((body.screenMinutes ?? 0) > 1440 || (body.sleepMinutes ?? 0) > 1440 || (body.steps ?? 0) > 200_000 || Number.isNaN(body.steps)) {
-      setError('Those numbers look too high. Check and try again.');
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      member.set(await api.post('/me/log', { body, schema: NourvanaMeSchema }));
-      tap();
-      onClose();
-    } catch (e) {
-      setError(describeAuthError(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-  const num = { keyboardType: 'number-pad' as const, maxLength: 2 };
-  return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: c.overlay }]} onPress={onClose} />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={st.sheetWrap}>
-        <View style={[st.sheet, { paddingBottom: insets.bottom + 16 }]}>
-          <View style={st.grabber} />
-          <Text style={st.sheetTitle}>Log today</Text>
-          <Text style={st.sheetSub}>Synced steps count automatically. Add what your phone can’t track.</Text>
-          <TextField label="Steps" icon="footsteps-outline" placeholder="0" keyboardType="number-pad" maxLength={6} value={steps} onChangeText={setSteps} />
-          <Text style={st.fieldLabel}>Screen time</Text>
-          <View style={st.pair}>
-            <View style={{ flex: 1 }}><TextField placeholder="hours" {...num} value={screenH} onChangeText={setScreenH} /></View>
-            <View style={{ flex: 1 }}><TextField placeholder="minutes" {...num} value={screenM} onChangeText={setScreenM} /></View>
-          </View>
-          <Text style={st.fieldLabel}>Sleep last night</Text>
-          <View style={st.pair}>
-            <View style={{ flex: 1 }}><TextField placeholder="hours" {...num} value={sleepH} onChangeText={setSleepH} /></View>
-            <View style={{ flex: 1 }}><TextField placeholder="minutes" {...num} value={sleepM} onChangeText={setSleepM} /></View>
-          </View>
-          {error ? <Banner tone="red" text={error} /> : null}
-          <Button title="Save and update score" icon="checkmark" loading={busy} onPress={() => void save()} />
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
-  );
-}
-
 export default function HomeScreen() {
   const { api } = useAuth();
   const member = useMember();
@@ -132,7 +54,6 @@ export default function HomeScreen() {
   const t = useTheme();
   const c = t.colors;
   const [adapter, setAdapter] = useState<HealthSourceAdapter | null>(null);
-  const [logOpen, setLogOpen] = useState(false);
   useEffect(() => {
     let cancelled = false;
     void getHealthAdapter().then((a) => !cancelled && setAdapter(a));
@@ -141,10 +62,17 @@ export default function HomeScreen() {
     };
   }, []);
   const deviceSteps = useTodaySteps(adapter);
+  // Fresh device readings whenever Home is shown or pulled to refresh.
+  const { refresh: refreshMember, set: setMember } = member;
+  const syncNow = useCallback(async () => {
+    const updated = await syncDeviceMetrics(api);
+    if (updated) setMember(updated);
+    else await refreshMember();
+  }, [api, refreshMember, setMember]);
   useFocusEffect(
     useCallback(() => {
-      void member.refresh();
-    }, [member.refresh]),
+      void syncNow();
+    }, [syncNow]),
   );
   const loadWeekly = useCallback(() => api.get('/me/weekly', { schema: WeeklySummarySchema }), [api]);
   const weekly = useLoadOnFocus(loadWeekly);
@@ -163,7 +91,7 @@ export default function HomeScreen() {
   const growth = weekly.data?.growthPercent ?? null;
 
   return (
-    <Screen refreshing={weekly.loading} onRefresh={() => void Promise.all([member.refresh(), weekly.reload()])}>
+    <Screen refreshing={weekly.loading} onRefresh={() => void Promise.all([syncNow(), weekly.reload()])}>
       <View style={st.header}>
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={st.hello}>{greeting(new Date())},</Text>
@@ -198,23 +126,42 @@ export default function HomeScreen() {
             <Breakdown label="Screen" value={today.screenPoints} />
             <Breakdown label="Discipline" value={today.disciplinePoints} />
           </View>
-          {today.points === 0 ? (
-            <Text style={st.nudge}>Log today to keep your streak going at {multiplierIfLogged.toFixed(2)}x.</Text>
+          {today.pendingPoints > 0 ? (
+            <View style={st.pending}>
+              <Ionicons name="hourglass-outline" size={16} color={c.highlight} />
+              <Text style={st.pendingText}>
+                +{today.pendingPoints.toLocaleString('en-IN')} screen-time points on track. Paid after today ends if you stay at this pace.
+              </Text>
+            </View>
           ) : null}
-          <Button title="Log today" icon="add" onPress={() => setLogOpen(true)} />
+          {today.points === 0 ? (
+            <Text style={st.nudge}>Head out for a walk to keep your streak going at {multiplierIfLogged.toFixed(2)}x. Steps count when GPS sees you moving.</Text>
+          ) : null}
         </View>
       </FadeIn>
 
       <FadeIn delay={100}>
         <View style={st.grid}>
-          <Metric icon="footsteps" label="Steps" value={steps.toLocaleString('en-IN')} hint={`${Math.min(steps, SCORE_RULES.stepCap).toLocaleString('en-IN')} of 12k count`} />
-          <Metric icon="moon" label="Sleep" value={today.sleepMinutes === null ? 'Log' : formatMinutes(today.sleepMinutes)} hint="last night" onPress={() => setLogOpen(true)} />
+          <Metric
+            icon="footsteps"
+            label="Steps"
+            value={steps.toLocaleString('en-IN')}
+            hint={`${Math.min(today.verifiedSteps, SCORE_RULES.stepCap).toLocaleString('en-IN')} verified by GPS`}
+          />
+          <Metric icon="moon" label="Sleep" value={today.sleepMinutes === null ? '–' : formatMinutes(today.sleepMinutes)} hint={today.sleepMinutes === null ? 'from your health app' : 'last night'} />
           <Metric
             icon="phone-portrait"
-            label="Screen"
-            value={today.screenMinutes === null ? 'Log' : formatMinutes(today.screenMinutes)}
-            hint={me.screenLimitMinutes ? `limit ${formatMinutes(me.screenLimitMinutes)}${today.appLimitHonoured ? ' · kept' : ''}` : 'no limit set'}
-            onPress={() => setLogOpen(true)}
+            label="Screen today"
+            value={today.screenMinutes === null ? '–' : formatMinutes(today.screenMinutes)}
+            hint={
+              Platform.OS !== 'android'
+                ? 'not readable on iPhone'
+                : !today.screenVerified
+                  ? 'not verified on this device'
+                  : me.screenLimitMinutes
+                  ? `goal ${formatMinutes(me.screenLimitMinutes)}${today.appLimitHonoured ? ' · on track' : ' · over'}`
+                  : 'no goal set'
+            }
           />
           <Metric icon="body" label="BMI" value={me.bmi ? me.bmi.value.toFixed(1) : '–'} hint={me.bmi ? BMI_LABELS[me.bmi.category] : 'add in profile'} onPress={() => router.push('/profile')} />
         </View>
@@ -276,7 +223,6 @@ export default function HomeScreen() {
         <Ionicons name="arrow-forward-circle" size={36} color={c.lime} />
       </Pressable>
 
-      <LogSheet visible={logOpen} onClose={() => setLogOpen(false)} initial={{ steps: today.steps, screen: today.screenMinutes, sleep: today.sleepMinutes }} />
     </Screen>
   );
 }
@@ -326,12 +272,7 @@ const useStyles = makeStyles((t) => {
     vault: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: t.dark ? c.surfaceAlt : c.primary, borderRadius: 24, padding: 18 },
     vaultTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '800' },
     vaultBody: { color: 'rgba(255,255,255,0.75)', fontSize: 13, lineHeight: 18 },
-    sheetWrap: { flex: 1, justifyContent: 'flex-end' },
-    sheet: { backgroundColor: c.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, gap: 10 },
-    grabber: { alignSelf: 'center', width: 42, height: 5, borderRadius: 3, backgroundColor: c.border },
-    sheetTitle: { color: c.text, fontSize: 22, fontWeight: '800' },
-    sheetSub: { color: c.textMuted, fontSize: 13, marginBottom: 4 },
-    fieldLabel: { fontSize: 14, fontWeight: '700', color: c.text },
-    pair: { flexDirection: 'row', gap: 10 },
+    pending: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', backgroundColor: c.surfaceAlt, borderRadius: 14, padding: 12 },
+    pendingText: { flex: 1, color: c.textMuted, fontSize: 13, lineHeight: 18 },
   });
 });

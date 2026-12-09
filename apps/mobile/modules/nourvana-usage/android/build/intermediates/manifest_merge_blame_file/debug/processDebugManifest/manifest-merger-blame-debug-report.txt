@@ -1,0 +1,29 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    xmlns:tools="http://schemas.android.com/tools"
+4    package="expo.modules.nourvanausage" >
+5
+6    <uses-sdk android:minSdkVersion="26" />
+7    <!-- Special access: the member grants it in Settings > Usage access. Lets the app read device screen time. -->
+8    <uses-permission
+8-->/Users/jainish/Github/FitBro/apps/mobile/modules/nourvana-usage/android/src/main/AndroidManifest.xml:3:3-112
+9        android:name="android.permission.PACKAGE_USAGE_STATS"
+9-->/Users/jainish/Github/FitBro/apps/mobile/modules/nourvana-usage/android/src/main/AndroidManifest.xml:3:20-73
+10        tools:ignore="ProtectedPermissions" />
+10-->/Users/jainish/Github/FitBro/apps/mobile/modules/nourvana-usage/android/src/main/AndroidManifest.xml:3:74-109
+11    <!-- Needed on Android 11+ to resolve the default launcher, which is excluded from screen time. -->
+12    <queries>
+12-->/Users/jainish/Github/FitBro/apps/mobile/modules/nourvana-usage/android/src/main/AndroidManifest.xml:5:3-10:13
+13        <intent>
+13-->/Users/jainish/Github/FitBro/apps/mobile/modules/nourvana-usage/android/src/main/AndroidManifest.xml:6:5-9:14
+14            <action android:name="android.intent.action.MAIN" />
+14-->/Users/jainish/Github/FitBro/apps/mobile/modules/nourvana-usage/android/src/main/AndroidManifest.xml:7:7-59
+14-->/Users/jainish/Github/FitBro/apps/mobile/modules/nourvana-usage/android/src/main/AndroidManifest.xml:7:15-56
+15
+16            <category android:name="android.intent.category.HOME" />
+16-->/Users/jainish/Github/FitBro/apps/mobile/modules/nourvana-usage/android/src/main/AndroidManifest.xml:8:7-63
+16-->/Users/jainish/Github/FitBro/apps/mobile/modules/nourvana-usage/android/src/main/AndroidManifest.xml:8:17-60
+17        </intent>
+18    </queries>
+19
+20</manifest>

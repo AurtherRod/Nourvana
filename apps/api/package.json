@@ -11,8 +11,8 @@
   },
   "dependencies": {
     "@fitbro/shared": "*",
-    "argon2": "^0.45.2",
     "fastify": "^5.12.8",
+    "hash-wasm": "^4.13.0",
     "jose": "^6.2.18",
     "pg": "^8.23.1",
     "zod": "^3.25.76",

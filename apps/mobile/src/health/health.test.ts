@@ -72,6 +72,7 @@ describe('HealthConnectAdapter', () => {
   const client = (records: Awaited<ReturnType<HealthConnectClient['getStepRecords']>>): HealthConnectClient => ({
     isSdkAvailable: async () => true,
     requestStepReadPermission: async () => true,
+    hasStepReadPermission: async () => true,
     getStepTotal: async () => 77,
     getStepRecords: async () => records,
   });
@@ -98,6 +99,7 @@ describe('PedometerAdapter', () => {
     const c: PedometerClient = {
       isAvailable: async () => true,
       requestPermission: async () => true,
+      hasPermission: async () => true,
       subscribe: (cb) => {
         emit = cb;
         return unsubscribe;

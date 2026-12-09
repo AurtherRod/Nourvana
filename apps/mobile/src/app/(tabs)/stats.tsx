@@ -1,101 +1,90 @@
-import { DailyStatsResponseSchema, SummaryStatsResponseSchema } from '@fitbro/shared';
+import { WeeklySummarySchema } from '@fitbro/shared';
 import { Ionicons } from '@expo/vector-icons';
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../../auth/AuthContext';
-import { fillDays, lastNDaysRange } from '../../stats/range';
-import { StatsChart } from '../../stats/StatsChart';
+import { formatMinutes } from '../../member/format';
+import { useMember } from '../../member/MemberContext';
 import { ErrorText } from '../../ui/components';
 import { useLoadOnFocus } from '../../ui/hooks';
-import { Band, Card, Header, Screen, SectionTitle, Segmented, StatTile } from '../../ui/kit';
-import { compact } from '../../ui/theme';
+import { Card, Header, Screen, SectionTitle, type IconName } from '../../ui/kit';
 import { makeStyles, useTheme } from '../../ui/ThemeContext';
 
-type Metric = 'steps' | 'coins';
-
-export default function StatsScreen() {
-  const { api } = useAuth();
+function Stat({ icon, label, value }: { icon: IconName; label: string; value: string }) {
   const st = useStyles();
   const { colors: c } = useTheme();
-  const [metric, setMetric] = useState<Metric>('steps');
-  const load = useCallback(async () => {
-    const range = lastNDaysRange(new Date(), 7);
-    const [daily, summary] = await Promise.all([
-      api.get(`/stats/daily?from=${range.from}&to=${range.to}`, { schema: DailyStatsResponseSchema }),
-      api.get('/stats/summary', { schema: SummaryStatsResponseSchema }),
-    ]);
-    return { days: fillDays(range, daily), summary };
-  }, [api]);
-  const { data, error, loading, reload } = useLoadOnFocus(load);
+  return (
+    <View style={st.stat}>
+      <Ionicons name={icon} size={18} color={c.primary} />
+      <Text style={st.statValue} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+      <Text style={st.statLabel}>{label}</Text>
+    </View>
+  );
+}
 
+/** Weekly review: points, growth versus the previous week, and daily averages. */
+export default function InsightsScreen() {
+  const { api } = useAuth();
+  const { me } = useMember();
+  const st = useStyles();
+  const { colors: c } = useTheme();
+  const load = useCallback(() => api.get('/me/weekly', { schema: WeeklySummarySchema }), [api]);
+  const { data, error, loading, reload } = useLoadOnFocus(load);
   const days = data?.days ?? [];
-  const values = days.map((d) => (metric === 'steps' ? d.acceptedSteps : d.coinsEarned));
-  const total = values.reduce((a, b) => a + b, 0);
-  const avg = days.length ? Math.round(total / days.length) : 0;
-  const bestIdx = values.indexOf(Math.max(0, ...values));
-  const best = days[bestIdx];
-  const chartDays = days.map((d) => ({ ...d, acceptedSteps: metric === 'steps' ? d.acceptedSteps : d.coinsEarned }));
+  const max = Math.max(1, ...days.map((d) => d.points));
+  const growth = data?.growthPercent ?? null;
+  const best = days.reduce<(typeof days)[number] | null>((b, d) => (!b || d.points > b.points ? d : b), null);
+  const loggedDays = days.filter((d) => d.points > 0).length;
 
   return (
     <Screen refreshing={loading} onRefresh={() => void reload()}>
-      <Header title="Progress Tracking" subtitle="Your last 7 days at a glance." />
+      <Header title="Insights" subtitle="Your last 7 days at a glance" />
       <ErrorText error={error} />
-
-      <Band>
-        <Segmented
-          options={[
-            { value: 'steps', label: 'Steps' },
-            { value: 'coins', label: 'Coins' },
-          ]}
-          value={metric}
-          onChange={setMetric}
-        />
-        <View style={st.summaryRow}>
-          <View style={st.summaryItem}>
-            <Text style={st.summaryValue}>{compact(total)}</Text>
-            <Text style={st.summaryLabel}>This week</Text>
-          </View>
-          <View style={st.summaryDivider} />
-          <View style={st.summaryItem}>
-            <Text style={st.summaryValue}>{compact(avg)}</Text>
-            <Text style={st.summaryLabel}>Daily average</Text>
-          </View>
-          <View style={st.summaryDivider} />
-          <View style={st.summaryItem}>
-            <Text style={st.summaryValue}>{best && values[bestIdx]! > 0 ? new Date(`${best.date}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }) : '–'}</Text>
-            <Text style={st.summaryLabel}>Best day</Text>
-          </View>
-        </View>
-      </Band>
-
       <Card>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Ionicons name={metric === 'steps' ? 'footsteps' : 'flash'} size={18} color={c.primary} />
-          <Text style={st.cardTitle}>{metric === 'steps' ? 'Accepted steps' : 'Coins earned'}</Text>
+        <Text style={st.muted}>Weekly points</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+          <Text style={st.big}>{(data?.totalPoints ?? 0).toLocaleString('en-IN')}</Text>
+          <View style={[st.growth, { backgroundColor: growth === null ? c.surfaceAlt : growth >= 0 ? c.successSoft : c.dangerSoft }]}>
+            <Ionicons name={growth === null ? 'remove' : growth >= 0 ? 'trending-up' : 'trending-down'} size={14} color={growth === null ? c.textMuted : growth >= 0 ? c.success : c.danger} />
+            <Text style={{ color: growth === null ? c.textMuted : growth >= 0 ? c.success : c.danger, fontWeight: '800' }}>
+              {growth === null ? 'First week' : `${growth > 0 ? '+' : ''}${growth}% vs last week`}
+            </Text>
+          </View>
         </View>
-        {data ? <StatsChart days={chartDays} /> : <View style={{ height: 184 }} />}
+        <View style={st.chart}>
+          {days.map((d) => (
+            <View key={d.date} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+              <Text style={st.barValue}>{d.points > 0 ? d.points : ''}</Text>
+              <View style={st.track}>
+                <View style={[st.bar, { height: `${Math.max(3, (d.points / max) * 100)}%`, backgroundColor: d.date === best?.date && d.points > 0 ? c.lime : c.primary }]} />
+              </View>
+              <Text style={st.day}>{new Date(`${d.date}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })}</Text>
+            </View>
+          ))}
+        </View>
       </Card>
 
-      <SectionTitle title="All-time" />
-      {data ? (
-        <View style={{ gap: 12 }}>
-          <View style={st.streak}>
-            <View style={st.streakIcon}>
-              <Ionicons name="flame" size={30} color={c.onLime} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={st.streakValue}>
-                {data.summary.currentStreakDays} <Text style={st.streakUnit}>day{data.summary.currentStreakDays === 1 ? '' : 's'}</Text>
-              </Text>
-              <Text style={st.streakLabel}>Current streak. Earn at least one coin a day to keep it.</Text>
-            </View>
-          </View>
-          <View style={{ flexDirection: 'row', gap: 12 }}>
-            <StatTile icon="footsteps" label="Lifetime steps" value={compact(data.summary.lifetimeSteps)} color={c.white} bg={c.primary} />
-            <StatTile icon="flash" label="Coins earned" value={compact(data.summary.lifetimeCoinsEarned)} color={c.onLime} bg={c.lime} />
-            <StatTile icon="gift" label="Redeemed" value={compact(data.summary.totalCoinsRedeemed)} color={c.white} bg={c.primaryDark} />
-          </View>
-        </View>
+      <SectionTitle title="Averages" />
+      <View style={st.row}>
+        <Stat icon="footsteps" label="steps a day" value={Math.round((data?.totalSteps ?? 0) / 7).toLocaleString('en-IN')} />
+        <Stat icon="moon" label="sleep" value={data?.averageSleepMinutes != null ? formatMinutes(data.averageSleepMinutes) : '–'} />
+        <Stat icon="phone-portrait" label="screen time" value={data?.averageScreenMinutes != null ? formatMinutes(data.averageScreenMinutes) : '–'} />
+      </View>
+
+      <SectionTitle title="Consistency" />
+      <View style={st.row}>
+        <Stat icon="calendar" label="days logged" value={`${loggedDays}/7`} />
+        <Stat icon="flame" label="current streak" value={`${me?.streakDays ?? 0}`} />
+        <Stat icon="trophy" label="best streak" value={`${data?.bestStreak ?? 0}`} />
+      </View>
+
+      {best && best.points > 0 ? (
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Ionicons name="sparkles" size={22} color={c.lime} />
+          <Text style={[st.muted, { flex: 1 }]}>
+            Your best day was {new Date(`${best.date}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })} with {best.points.toLocaleString('en-IN')} points.
+          </Text>
+        </Card>
       ) : null}
     </Screen>
   );
@@ -104,16 +93,17 @@ export default function StatsScreen() {
 const useStyles = makeStyles((t) => {
   const c = t.colors;
   return StyleSheet.create({
-    summaryRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#232323', borderRadius: 20, paddingVertical: 16 },
-    summaryItem: { flex: 1, alignItems: 'center', gap: 2 },
-    summaryValue: { color: c.lime, fontSize: 22, fontWeight: '900', letterSpacing: -0.5 },
-    summaryLabel: { color: '#B4B4B8', fontSize: 12, fontWeight: '600' },
-    summaryDivider: { width: 1, height: 32, backgroundColor: '#3D3D41' },
-    cardTitle: { color: c.text, fontSize: 16, fontWeight: '800' },
-    streak: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.primary, borderRadius: 24, padding: 18 },
-    streakIcon: { width: 58, height: 58, borderRadius: 20, backgroundColor: c.lime, alignItems: 'center', justifyContent: 'center' },
-    streakValue: { color: '#FFFFFF', fontSize: 28, fontWeight: '900' },
-    streakUnit: { fontSize: 16, fontWeight: '700' },
-    streakLabel: { color: '#EDE8FF', fontSize: 13, lineHeight: 18 },
+    muted: { color: c.textMuted, fontSize: 13, fontWeight: '600' },
+    big: { color: c.text, fontSize: 36, fontWeight: '900', letterSpacing: -1 },
+    growth: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
+    chart: { flexDirection: 'row', gap: 8, height: 170, marginTop: 8 },
+    track: { flex: 1, width: '100%', justifyContent: 'flex-end', borderRadius: 10, backgroundColor: c.surfaceAlt, overflow: 'hidden' },
+    bar: { width: '100%', borderRadius: 10 },
+    barValue: { color: c.textMuted, fontSize: 10, fontWeight: '700', height: 13 },
+    day: { color: c.textMuted, fontSize: 11, fontWeight: '700' },
+    row: { flexDirection: 'row', gap: 10 },
+    stat: { flex: 1, backgroundColor: c.surface, borderRadius: 18, padding: 12, gap: 4, ...t.card },
+    statValue: { color: c.text, fontSize: 20, fontWeight: '800' },
+    statLabel: { color: c.textMuted, fontSize: 12, fontWeight: '600' },
   });
 });

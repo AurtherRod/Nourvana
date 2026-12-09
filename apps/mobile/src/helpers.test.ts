@@ -49,7 +49,7 @@ describe('describeRedeemError', () => {
   });
   it('maps known business codes to non-retryable messages', () => {
     expect(describeRedeemError(new ApiError(409, 'INSUFFICIENT_BALANCE', 'x'))).toEqual({
-      message: "You don't have enough Coins for this reward.",
+      message: "You don't have enough points for this reward.",
       retryable: false,
     });
     expect(describeRedeemError(new ApiError(409, 'OUT_OF_STOCK', 'x')).message).toBe('This reward is out of stock.');

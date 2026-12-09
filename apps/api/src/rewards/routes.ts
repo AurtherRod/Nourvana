@@ -32,8 +32,8 @@ export function registerRewardRoutes({ app, registry, db, jwtSecret }: RewardRou
     responses: { 200: RewardsResponseSchema },
     preHandler: [auth],
     handler: async (req) => {
-      const { page, pageSize } = req.query as PaginationQuery;
-      return listActiveRewards(db, page, pageSize);
+      const { page, pageSize, all } = req.query as PaginationQuery & { all?: string };
+      return listActiveRewards(db, page, pageSize, req.auth!.userId, all === 'true');
     },
   });
 

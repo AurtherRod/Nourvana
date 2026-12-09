@@ -12,8 +12,8 @@ describe('permissions', () => {
   });
 
   it('filters navigation by role', () => {
-    expect(navItemsFor('support').map((i) => i.label)).toEqual(['Overview', 'Users', 'Review']);
+    expect(navItemsFor('support').map((i) => i.label)).toEqual(['Overview', 'Members', 'Review']);
     expect(navItemsFor('admin').map((i) => i.label)).not.toContain('Config');
-    expect(navItemsFor('super_admin')).toHaveLength(7);
+    expect(navItemsFor('super_admin')).toHaveLength(8);
   });
 });

@@ -13,6 +13,7 @@ import { registerLedgerRoutes } from './ledger/routes.js';
 import { registerNotificationRoutes } from './notifications/routes.js';
 import { registerRewardRoutes } from './rewards/routes.js';
 import { registerProfileRoutes } from './profile/routes.js';
+import { registerNourvanaRoutes } from './nourvana/routes.js';
 import { registerStepRoutes } from './steps/routes.js';
 import { noopNotifier, type Notifier } from './notifications/types.js';
 import type { SocialVerifier } from './auth/social.js';
@@ -135,6 +136,7 @@ export function buildApp(deps: AppDeps): BuiltApp {
     registerNotificationRoutes({ app, registry, db: deps.auth.db, jwtSecret: deps.auth.jwtSecret });
     registerRewardRoutes({ app, registry, db: deps.auth.db, jwtSecret: deps.auth.jwtSecret });
     registerProfileRoutes({ app, registry, db: deps.auth.db, jwtSecret: deps.auth.jwtSecret });
+    registerNourvanaRoutes({ app, registry, db: deps.auth.db, jwtSecret: deps.auth.jwtSecret, rateLimiter });
     registerAdminRoutes({
       app, registry, db: deps.auth.db, jwtSecret: deps.auth.jwtSecret, notifier: deps.notifier,
     });

@@ -1,6 +1,8 @@
 import type { AuthResponse, Role } from '@fitbro/shared';
 import { withTransaction, type Db, type Queryable } from '../db.js';
 import { AppError } from '../errors.js';
+import { randomBytes } from 'node:crypto';
+import { resolveInvite } from '../nourvana/service.js';
 import { burnPasswordCheck, hashPassword, verifyPassword } from './password.js';
 import type { SocialProvider, SocialVerifier } from './social.js';
 import {
@@ -46,15 +48,32 @@ export class AuthService {
     this.now = deps.now ?? (() => new Date());
   }
 
-  async register(input: { email: string; password: string; displayName: string }): Promise<AuthResponse> {
+  async register(input: { email: string; password: string; displayName: string; inviteCode?: string }): Promise<AuthResponse> {
+    const inviteRequired = process.env.INVITE_REQUIRED === 'true';
+    let inviterId: string | null = null;
+    let waitlistId: string | null = null;
+    if (input.inviteCode) {
+      const invite = await resolveInvite(this.deps.db, input.inviteCode);
+      if (!invite.valid) throw new AppError(400, 'INVALID_INVITE', 'That invite code is not valid.');
+      inviterId = invite.inviterId;
+      waitlistId = invite.waitlistId;
+    } else if (inviteRequired) {
+      throw new AppError(400, 'INVITE_REQUIRED', 'Nourvana Club is invite only. Enter an invite code.');
+    }
     const passwordHash = await hashPassword(input.password);
     try {
       return await withTransaction(this.deps.db, async (tx) => {
         const created = await tx.query<{ id: string }>(
-          `INSERT INTO users (email, password_hash, display_name) VALUES ($1, $2, $3) RETURNING id`,
-          [input.email, passwordHash, input.displayName],
+          `INSERT INTO users (email, password_hash, display_name, invited_by, invite_code)
+           VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+          [input.email, passwordHash, input.displayName, inviterId, randomBytes(5).toString('hex').toUpperCase()],
         );
         const userId = created.rows[0]!.id;
+        if (waitlistId) {
+          // Single use: a concurrent registration with the same code loses here and rolls back.
+          const used = await tx.query(`UPDATE waitlist SET used_at = now() WHERE id = $1 AND used_at IS NULL`, [waitlistId]);
+          if (!used.rowCount) throw new AppError(400, 'INVALID_INVITE', 'That invite code is not valid.');
+        }
         await tx.query(`INSERT INTO wallets (user_id, balance) VALUES ($1, 0)`, [userId]);
         return this.issueSession(tx, { id: userId, email: input.email, role: 'user' });
       });

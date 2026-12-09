@@ -15,6 +15,7 @@ export const ACTION_MIN_ROLE = {
   'view:redemptions': 'admin',
   'view:config': 'super_admin',
   'view:audit': 'admin',
+  'view:waitlist': 'admin',
   // Review queue
   'review:resolve': 'support',
   'review:lift_suspension': 'admin',
@@ -30,6 +31,7 @@ export const ACTION_MIN_ROLE = {
   'reward:manage': 'admin',
   'redemption:manage': 'admin',
   'config:edit': 'super_admin',
+  'waitlist:approve': 'admin',
 } as const satisfies Record<string, Role>;
 
 export type Action = keyof typeof ACTION_MIN_ROLE;
@@ -51,7 +53,8 @@ export interface NavItem {
 
 export const NAV_ITEMS: readonly NavItem[] = [
   { path: '/', label: 'Overview', action: 'view:overview' },
-  { path: '/users', label: 'Users', action: 'view:users' },
+  { path: '/users', label: 'Members', action: 'view:users' },
+  { path: '/waitlist', label: 'Waitlist', action: 'view:waitlist' },
   { path: '/review', label: 'Review', action: 'view:review' },
   { path: '/rewards', label: 'Rewards', action: 'view:rewards' },
   { path: '/redemptions', label: 'Redemptions', action: 'view:redemptions' },

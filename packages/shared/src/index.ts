@@ -6,3 +6,4 @@ export * from './profile.js';
 export * from './wallet.js';
 export * from './rewards.js';
 export * from './admin.js';
+export * from './nourvana.js';

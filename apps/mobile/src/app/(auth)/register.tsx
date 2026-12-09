@@ -8,7 +8,7 @@ import { describeAuthError } from '../../auth/forms';
 import { Banner, Button, ProgressBar, TextField } from '../../ui/kit';
 import { useTheme } from '../../ui/ThemeContext';
 
-const FIELD_NAMES: Record<string, string> = { displayName: 'Name', email: 'Email', password: 'Password' };
+const FIELD_NAMES: Record<string, string> = { displayName: 'Name', email: 'Email', password: 'Password', inviteCode: 'Invite code' };
 
 /** Rough strength meter for the password field (guidance only; the server enforces the rules). */
 function passwordStrength(pw: string): { score: number; label: string; color: string } {
@@ -17,10 +17,10 @@ function passwordStrength(pw: string): { score: number; label: string; color: st
   if (pw.length >= 12) points++;
   if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) points++;
   if (/\d/.test(pw) || /[^A-Za-z0-9]/.test(pw)) points++;
-  if (points <= 1) return { score: 0.25, label: 'Weak', color: '#EF4444' };
-  if (points === 2) return { score: 0.5, label: 'Fair', color: '#F59E0B' };
-  if (points === 3) return { score: 0.75, label: 'Good', color: '#7254F3' };
-  return { score: 1, label: 'Strong', color: '#16A34A' };
+  if (points <= 1) return { score: 0.25, label: 'Weak', color: '#C0473A' };
+  if (points === 2) return { score: 0.5, label: 'Fair', color: '#B7832F' };
+  if (points === 3) return { score: 0.75, label: 'Good', color: '#4E6AA8' };
+  return { score: 1, label: 'Strong', color: '#3F7D63' };
 }
 
 export default function RegisterScreen() {
@@ -29,12 +29,18 @@ export default function RegisterScreen() {
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const strength = passwordStrength(password);
 
   const submit = async () => {
-    const parsed = RegisterRequestSchema.safeParse({ displayName: displayName.trim(), email: email.trim(), password });
+    const parsed = RegisterRequestSchema.safeParse({
+      displayName: displayName.trim(),
+      email: email.trim(),
+      password,
+      inviteCode: inviteCode.trim() ? inviteCode.trim().toUpperCase() : undefined,
+    });
     if (!parsed.success) {
       setError(
         parsed.error.issues.map((i) => `${FIELD_NAMES[String(i.path[0])] ?? i.path.join('.')}: ${i.message}`).join('\n'),
@@ -54,15 +60,15 @@ export default function RegisterScreen() {
 
   return (
     <AuthShell
-      screenTitle="Create Account"
-      title="Let’s start!"
-      subtitle="Every step you take from today earns coins you can spend on rewards."
+      screenTitle="Invite"
+      title="Claim your spot"
+      subtitle="Enter the invite code a member shared with you, then create your account."
       fields={
         <>
-          <TextField label="Full name" labelColor="#232323" icon="person-outline" placeholder="Madison Smith" value={displayName} onChangeText={setDisplayName} maxLength={50} />
+          <TextField label="Invite code" icon="key-outline" placeholder="e.g. 7F3A9C21B0" autoCapitalize="characters" autoCorrect={false} value={inviteCode} onChangeText={setInviteCode} maxLength={32} />
+          <TextField label="Full name" icon="person-outline" placeholder="Your name" value={displayName} onChangeText={setDisplayName} maxLength={50} />
           <TextField
             label="Email"
-            labelColor="#232323"
             icon="mail-outline"
             placeholder="example@example.com"
             autoCapitalize="none"
@@ -73,7 +79,6 @@ export default function RegisterScreen() {
           />
           <TextField
             label="Password"
-            labelColor="#232323"
             icon="lock-closed-outline"
             placeholder="At least 8 characters"
             secure
@@ -84,9 +89,9 @@ export default function RegisterScreen() {
           {password ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <View style={{ flex: 1 }}>
-                <ProgressBar progress={strength.score} color={strength.color} track="rgba(255,255,255,0.6)" />
+                <ProgressBar progress={strength.score} color={strength.color}  />
               </View>
-              <Text style={{ fontSize: 12, fontWeight: '800', color: '#232323', width: 48, textAlign: 'right' }}>{strength.label}</Text>
+              <Text style={{ fontSize: 12, fontWeight: '800', color: colors.text, width: 48, textAlign: 'right' }}>{strength.label}</Text>
             </View>
           ) : null}
         </>
@@ -98,11 +103,15 @@ export default function RegisterScreen() {
             By continuing, you agree to the <Text style={{ color: colors.highlight, fontWeight: '700' }}>Terms of Use</Text> and{' '}
             <Text style={{ color: colors.highlight, fontWeight: '700' }}>Privacy Policy</Text>.
           </Text>
-          <Button title="Sign up" icon="sparkles" loading={busy} onPress={() => void submit()} />
+          <Button title="Create account" icon="arrow-forward" loading={busy} onPress={() => void submit()} />
           <Text style={{ color: colors.textMuted, fontSize: 14, textAlign: 'center' }}>
-            Already a member?{' '}
+            No code?{' '}
+            <Link href="/waitlist" style={{ color: colors.highlight, fontWeight: '800' }}>
+              Join the waitlist
+            </Link>
+            {'  ·  '}
             <Link href="/login" style={{ color: colors.highlight, fontWeight: '800' }}>
-              I already have an account
+              Log in
             </Link>
           </Text>
         </>

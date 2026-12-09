@@ -2,7 +2,7 @@ import { Badge } from '../components/Badge.js';
 import { Icon } from '../components/Icon.js';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import type { AdminUserDetail, Redemption, StepRecord, Transaction } from '@fitbro/shared';
+import { REWARD_CATEGORY_LABELS, TIER_LABELS, type AdminMember, type AdminUserDetail, type Redemption, type StepRecord, type Transaction } from '@fitbro/shared';
 import { useAuth } from '../auth/AuthContext.js';
 import { ConfirmDialog } from '../components/ConfirmDialog.js';
 import { EmptyState } from '../components/EmptyState.js';
@@ -371,7 +371,7 @@ function WalletSection({ user, onChanged }: { user: AdminUserDetail; onChanged: 
         </div>
         <div className="kpi">
           <div className="kpi-top">
-            <div>Lifetime coins earned</div>
+            <div>Lifetime points earned</div>
             <div className="kpi-icon tone-amber">
               <Icon name="trophy" />
             </div>
@@ -407,7 +407,7 @@ function WalletSection({ user, onChanged }: { user: AdminUserDetail; onChanged: 
           title="Confirm coin adjustment"
           summary={[
             { label: 'User', value: `${user.displayName} (${user.email})` },
-            { label: 'Amount', value: `${n > 0 ? '+' : ''}${n} coins` },
+            { label: 'Amount', value: `${n > 0 ? '+' : ''}${n} points` },
             { label: 'Reason', value: reason },
           ]}
           confirmLabel="Apply adjustment"
@@ -539,6 +539,122 @@ export function DeleteSection({ user, onDeleted }: { user: AdminUserDetail; onDe
   );
 }
 
+const BMI_LABELS = { underweight: 'Underweight', healthy: 'Healthy', overweight: 'Overweight', obese: 'Obese' } as const;
+const LANG_LABELS = { en: 'English', hi: 'Hindi', bn: 'Bengali' } as const;
+const SEX_LABELS = { male: 'Male', female: 'Female', other: 'Other', prefer_not_to_say: 'Prefer not to say' } as const;
+
+/** Nourvana membership: tier, health details, categories and the consent record. */
+function MemberSection({ base }: { base: string }) {
+  const { data: m, error } = useApiData<AdminMember>(`${base}/member`);
+  if (error) return <p role="alert">{error}</p>;
+  if (!m?.consent) return null;
+  const d = m.details;
+  return (
+    <section aria-label="Club membership">
+      <h3>Club membership</h3>
+      <div className="member-grid">
+        <div>
+          <span>Tier</span>
+          <strong>
+            <span className={`tier-pill tier-${m.tier}`}>{TIER_LABELS[m.tier]}</span>
+          </strong>
+        </div>
+        <div>
+          <span>Lifetime points</span>
+          <strong>{m.lifetimePoints.toLocaleString('en-IN')}</strong>
+        </div>
+        <div>
+          <span>Streak</span>
+          <strong>{m.streakDays} days</strong>
+        </div>
+        <div>
+          <span>BMI</span>
+          <strong>{m.bmi ? `${m.bmi.value.toFixed(1)} · ${BMI_LABELS[m.bmi.category]}` : '–'}</strong>
+        </div>
+        <div>
+          <span>Setup</span>
+          <strong>{m.setupComplete ? 'Complete' : 'In progress'}</strong>
+        </div>
+        <div>
+          <span>App limit</span>
+          <strong>{m.screenLimitMinutes ? `${Math.floor(m.screenLimitMinutes / 60)}h ${m.screenLimitMinutes % 60}m` : 'Not set'}</strong>
+        </div>
+        <div>
+          <span>Body</span>
+          <strong>{d ? `${SEX_LABELS[d.sex]} · ${d.heightCm} cm · ${d.weightKg} kg` : '–'}</strong>
+        </div>
+        <div>
+          <span>Date of birth</span>
+          <strong>{d?.dateOfBirth ?? '–'}</strong>
+        </div>
+        <div>
+          <span>Location</span>
+          <strong>{d ? `${d.city}, ${d.country}` : '–'}</strong>
+        </div>
+        <div>
+          <span>Categories</span>
+          <strong>{m.categories.map((c) => REWARD_CATEGORY_LABELS[c]).join(', ') || '–'}</strong>
+        </div>
+        <div>
+          <span>Invite code</span>
+          <strong>{m.inviteCode ? <code>{m.inviteCode}</code> : '–'}</strong>
+        </div>
+        <div>
+          <span>Invited by</span>
+          <strong>{m.invitedBy ?? '–'}</strong>
+        </div>
+      </div>
+      <h3>Consent</h3>
+      <div className="member-grid">
+        <div>
+          <span>Required</span>
+          <strong>
+            <Badge value={m.consent.required ? 'active' : 'inactive'} label={m.consent.required ? 'Given' : 'Not given'} />
+          </strong>
+        </div>
+        <div>
+          <span>Partner sharing</span>
+          <strong>
+            <Badge value={m.consent.partnerSharing ? 'active' : 'inactive'} label={m.consent.partnerSharing ? 'On' : 'Off'} />
+          </strong>
+        </div>
+        <div>
+          <span>Policy · language</span>
+          <strong>
+            {m.consent.policyVersion ?? '–'} · {LANG_LABELS[m.consent.language]}
+          </strong>
+        </div>
+      </div>
+      {m.consentLog.length > 0 ? (
+        <table aria-label="Consent log">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Purpose</th>
+              <th>Decision</th>
+              <th>Policy</th>
+              <th>Language</th>
+            </tr>
+          </thead>
+          <tbody>
+            {m.consentLog.map((c, i) => (
+              <tr key={`${c.createdAt}-${c.purpose}-${i}`}>
+                <td>{new Date(c.createdAt).toLocaleString('en-IN')}</td>
+                <td>{c.purpose === 'required' ? 'Required' : 'Partner sharing'}</td>
+                <td>
+                  <Badge value={c.granted ? 'approved' : 'rejected'} label={c.granted ? 'Granted' : 'Withdrawn'} />
+                </td>
+                <td>{c.policyVersion}</td>
+                <td>{LANG_LABELS[c.language]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
+    </section>
+  );
+}
+
 export function UserDetail() {
   const { id } = useParams<{ id: string }>();
   const base = `/users/${id ?? ''}`;
@@ -571,7 +687,7 @@ export function UserDetail() {
   return (
     <section>
       <p>
-        <Link to="/users">← Back to users</Link>
+        <Link to="/users">← Back to members</Link>
       </p>
       <div className="profile-head">
         <div className="avatar avatar-lg">{(user.displayName || user.email || '?').slice(0, 2).toUpperCase()}</div>
@@ -584,6 +700,7 @@ export function UserDetail() {
           </div>
         </div>
       </div>
+      {user.role === 'user' ? <MemberSection key={`m-${version}`} base={base} /> : null}
       <ProfileSection key={`p-${user.status}|${user.displayName}|${user.email}`} user={user} onChanged={changed} />
       <WalletSection user={user} onChanged={changed} />
       <RoleSection key={`r-${user.role}`} user={user} onChanged={changed} />

@@ -23,8 +23,8 @@ export interface PermissionsOutcome {
 }
 
 export const STEP_PERMISSION_EXPLANATION =
-  'FitBro needs read access to your step data from your health app so it can count your steps and award coins. ' +
-  'Without it, no steps can be tracked. You can enable it in your device settings.';
+  'Nourvana Club needs read access to your step data from your health app so your steps count toward your daily score. ' +
+  'Without it, you can still log steps by hand. You can enable it in your device settings.';
 
 /** Requests both permissions (Requirements 2.2, 2.3). A failure in one request counts as denial. */
 export async function requestOnboardingPermissions(deps: PermissionsStepDeps): Promise<PermissionsOutcome> {

@@ -119,7 +119,7 @@ export function Screen({
   );
 }
 
-/** FitBody-style header: purple title, small caption, optional actions on the right. */
+/** Screen header: title, small caption, optional actions on the right. */
 export function Header({ title, subtitle, right, back }: { title: string; subtitle?: string; right?: ReactNode; back?: () => void }) {
   const st = useStyles();
   const { colors } = useTheme();
@@ -148,7 +148,7 @@ export function SectionTitle({ title, action, onAction }: { title: string; actio
       {action ? (
         <Pressable onPress={onAction} hitSlop={10} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
           <Text style={st.sectionAction}>{action}</Text>
-          <Ionicons name="caret-forward" size={12} color={colors.lime} />
+          <Ionicons name="chevron-forward" size={13} color={colors.highlight} />
         </Pressable>
       ) : null}
     </View>
@@ -160,7 +160,7 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
   return <View style={[st.card, style]}>{children}</View>;
 }
 
-/** Full-bleed lavender band (FitBody hero strip). Use inside a Screen with negative margins via `bleed`. */
+/** Full-bleed tinted band. Use inside a Screen. */
 export function Band({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const st = useStyles();
   const t = useTheme();
@@ -204,7 +204,7 @@ export function Button({
   const c = t.colors;
   const inactive = disabled || loading;
   const scheme: Record<ButtonVariant, { bg: string; fg: string; border?: string }> = {
-    primary: t.dark ? { bg: '#F2F2F4', fg: '#0A0A0C' } : { bg: c.primary, fg: c.white },
+    primary: { bg: c.primary, fg: c.onPrimary },
     lime: { bg: c.lime, fg: c.onLime },
     secondary: t.dark ? { bg: c.surfaceAlt, fg: c.text } : { bg: c.primarySoft, fg: c.primaryDark },
     outline: { bg: 'transparent', fg: c.text, border: t.dark ? c.white : c.border },
@@ -254,7 +254,7 @@ export function Button({
   );
 }
 
-/** FitBody input: white rounded field (on any background) with a dark label above. */
+/** Rounded input field with a label above. */
 export function TextField({
   label,
   icon,
@@ -272,9 +272,9 @@ export function TextField({
     <View style={{ gap: 6 }}>
       {label ? <Text style={[st.fieldLabel, labelColor ? { color: labelColor } : null]}>{label}</Text> : null}
       <View style={[st.field, focused && st.fieldFocused, error ? { borderColor: colors.danger } : null]}>
-        {icon ? <Ionicons name={icon} size={19} color={focused ? colors.primary : '#9A96AC'} /> : null}
+        {icon ? <Ionicons name={icon} size={19} color={focused ? colors.primary : '#8C8FA3'} /> : null}
         <TextInput
-          placeholderTextColor="#9A96AC"
+          placeholderTextColor="#8C8FA3"
           selectionColor={colors.primary}
           {...props}
           secureTextEntry={hidden}
@@ -299,7 +299,7 @@ export function TextField({
   );
 }
 
-/** Pill tabs (FitBody "Breakfast / Lunch / Dinner" chips). */
+/** Pill tabs. */
 export function Segmented<T extends string>({
   options,
   value,
@@ -368,7 +368,7 @@ export function ProgressRing({
         <Defs>
           <SvgGradient id="ring" x1="0" y1="0" x2="1" y2="1">
             <Stop offset="0" stopColor={from ?? colors.lime} />
-            <Stop offset="1" stopColor={to ?? '#8FD14F'} />
+            <Stop offset="1" stopColor={to ?? colors.primary} />
           </SvgGradient>
         </Defs>
         <Circle cx={size / 2} cy={size / 2} r={r} stroke={trackColor ?? 'rgba(255,255,255,0.22)'} strokeWidth={stroke} fill="none" />
@@ -459,7 +459,7 @@ export function Badge({ label, tone = 'purple', icon }: { label: string; tone?: 
   );
 }
 
-/** Coin amount with a lime coin glyph. */
+/** Point amount with the accent glyph. */
 export function CoinAmount({ value, size = 15, color }: { value: number | string; size?: number; color?: string }) {
   const { colors } = useTheme();
   const d = size + 4;
@@ -538,14 +538,14 @@ export function ListRow({
       <IconBubble
         name={icon}
         size={38}
-        color={danger ? colors.danger : colors.white}
-        bg={danger ? colors.dangerSoft : colors.primary}
+        color={danger ? colors.danger : colors.primary}
+        bg={danger ? colors.dangerSoft : colors.primarySoft}
       />
       <View style={{ flex: 1 }}>
         <Text style={[st.listTitle, danger && { color: colors.danger }]}>{title}</Text>
         {subtitle ? <Text style={st.listSub}>{subtitle}</Text> : null}
       </View>
-      {right ?? (onPress ? <Ionicons name="caret-forward" size={16} color={colors.lime} /> : null)}
+      {right ?? (onPress ? <Ionicons name="chevron-forward" size={18} color={colors.textFaint} /> : null)}
     </View>
   );
   return onPress ? (
@@ -568,11 +568,11 @@ const useStyles = makeStyles((t) => {
     screen: { flex: 1, backgroundColor: c.bg },
     content: { padding: space.xl, paddingBottom: 120, gap: space.lg },
     header: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginBottom: 2 },
-    headerTitle: { fontSize: 24, fontWeight: '800', color: c.primary, letterSpacing: -0.3 },
-    headerSub: { fontSize: 13, color: c.text, fontWeight: '600', marginTop: 2 },
+    headerTitle: { fontSize: 26, fontWeight: '800', color: c.text, letterSpacing: -0.5 },
+    headerSub: { fontSize: 13, color: c.textMuted, fontWeight: '600', marginTop: 2 },
     sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
-    sectionTitle: { fontSize: 17, fontWeight: '700', color: c.highlight },
-    sectionAction: { color: c.text, fontWeight: '600', fontSize: 13 },
+    sectionTitle: { fontSize: 17, fontWeight: '800', color: c.text },
+    sectionAction: { color: c.highlight, fontWeight: '700', fontSize: 13 },
     card: { backgroundColor: c.surface, borderRadius: radius.lg, padding: space.lg, gap: space.md, ...t.card },
     matte: { backgroundColor: c.surface, borderRadius: radius.xl, padding: space.xl, gap: space.md, overflow: 'hidden', ...t.card },
     matteLine: { position: 'absolute', top: 0, left: 0, right: 0, height: 3 },
@@ -595,13 +595,13 @@ const useStyles = makeStyles((t) => {
       minHeight: 54,
     },
     fieldFocused: { borderColor: c.primary },
-    fieldInput: { flex: 1, fontSize: 16, color: '#232323', paddingVertical: 13 },
+    fieldInput: { flex: 1, fontSize: 16, color: '#23263A', paddingVertical: 13 },
     fieldError: { color: c.danger, fontSize: 13, fontWeight: '600' },
     segment: { flexDirection: 'row', gap: 8 },
-    segmentItem: { flex: 1, paddingVertical: 10, borderRadius: radius.pill, alignItems: 'center', backgroundColor: c.white, borderWidth: t.dark ? 0 : 1, borderColor: c.border },
+    segmentItem: { flex: 1, paddingVertical: 10, borderRadius: radius.pill, alignItems: 'center', backgroundColor: c.surface, borderWidth: 1, borderColor: c.border },
     segmentActive: { backgroundColor: c.primary, borderColor: c.primary },
-    segmentText: { fontWeight: '700', color: c.primaryDark, fontSize: 14 },
-    segmentTextActive: { color: c.white },
+    segmentText: { fontWeight: '700', color: c.textMuted, fontSize: 14 },
+    segmentTextActive: { color: c.onPrimary },
     tile: { flex: 1, backgroundColor: c.surface, borderRadius: radius.lg, padding: 14, gap: 8, ...t.card },
     tileValue: { fontSize: 22, fontWeight: '800', color: c.text, letterSpacing: -0.4 },
     tileLabel: { fontSize: 12, fontWeight: '600', color: c.textMuted },

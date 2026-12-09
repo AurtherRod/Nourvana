@@ -100,8 +100,8 @@ export function UserList() {
 
   return (
     <section>
-      <h2>Users</h2>
-      <p className="page-sub">Search, filter and manage every FitBro member.</p>
+      <h2>Members</h2>
+      <p className="page-sub">Search, filter and manage every Nourvana Club member.</p>
       <form onSubmit={submit} aria-label="User filters">
         <label>
           Search
@@ -138,7 +138,7 @@ export function UserList() {
           Sort by
           <select value={draft.sortBy} onChange={(e) => set('sortBy', e.target.value as Filters['sortBy'])}>
             <option value="createdAt">Registration date</option>
-            <option value="lifetimeCoinsEarned">Lifetime coins</option>
+            <option value="lifetimeCoinsEarned">Lifetime points</option>
             <option value="balance">Balance</option>
           </select>
         </label>
@@ -170,7 +170,7 @@ export function UserList() {
                 <th>Role</th>
                 <th>Status</th>
                 <th>Registered</th>
-                <th>Lifetime coins</th>
+                <th>Lifetime points</th>
                 <th>Balance</th>
               </tr>
             </thead>

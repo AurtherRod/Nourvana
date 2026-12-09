@@ -35,14 +35,13 @@ export default function LoginScreen() {
 
   return (
     <AuthShell
-      screenTitle="Log In"
-      title="Welcome back 👋"
-      subtitle="Log in to keep your streak going and collect today's coins."
+      screenTitle="Log in"
+      title="Welcome back"
+      subtitle="Log in to keep your streak going and collect today's points."
       fields={
         <>
           <TextField
             label="Email"
-            labelColor="#232323"
             icon="mail-outline"
             placeholder="example@example.com"
             autoCapitalize="none"
@@ -54,7 +53,6 @@ export default function LoginScreen() {
           />
           <TextField
             label="Password"
-            labelColor="#232323"
             icon="lock-closed-outline"
             placeholder="••••••••"
             secure
@@ -71,9 +69,9 @@ export default function LoginScreen() {
           {error ? <Banner tone="red" text={error} /> : null}
           <Button title="Log in" icon="arrow-forward" loading={busy} onPress={() => void submit()} />
           <Text style={{ color: colors.textMuted, fontSize: 14, textAlign: 'center' }}>
-            Don’t have an account?{' '}
-            <Link href="/register" style={{ color: colors.highlight, fontWeight: '800' }}>
-              Create an account
+            New here?{' '}
+            <Link href="/welcome" style={{ color: colors.highlight, fontWeight: '800' }}>
+              Use an invite or join the waitlist
             </Link>
           </Text>
         </>

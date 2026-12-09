@@ -94,9 +94,9 @@ describe('Admin_Dashboard role-based navigation (14.13)', () => {
   });
 
   it.each([
-    ['support', ['Overview', 'Users', 'Review']],
-    ['admin', ['Overview', 'Users', 'Review', 'Rewards', 'Redemptions', 'Audit Log']],
-    ['super_admin', ['Overview', 'Users', 'Review', 'Rewards', 'Redemptions', 'Config', 'Audit Log']],
+    ['support', ['Overview', 'Members', 'Review']],
+    ['admin', ['Overview', 'Members', 'Waitlist', 'Review', 'Rewards', 'Redemptions', 'Audit Log']],
+    ['super_admin', ['Overview', 'Members', 'Waitlist', 'Review', 'Rewards', 'Redemptions', 'Config', 'Audit Log']],
   ])('shows the right nav entries for %s', async (role, expected) => {
     renderApp(role, '/review');
     await signIn();
@@ -151,7 +151,7 @@ describe('Coin adjustment confirmation (19.7)', () => {
     await signIn();
     const dialog = await fillAndReview();
     expect(dialog).toHaveTextContent('Bob (bob@example.com)');
-    expect(dialog).toHaveTextContent('-25 coins');
+    expect(dialog).toHaveTextContent('-25 points');
     expect(dialog).toHaveTextContent('fraud correction');
     expect(adjustments(fetchImpl)).toHaveLength(0);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));

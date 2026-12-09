@@ -8,6 +8,7 @@ import {
 } from '@fitbro/shared';
 import { z } from 'zod';
 import { withAudit } from '../audit.js';
+import { settleDay, utcDayString } from '../nourvana/score.js';
 import { dispatchAwardNotifications, processStepRecord, type CoinAwardResult } from '../coins/engine.js';
 import { AppError } from '../errors.js';
 import { noopNotifier } from '../notifications/types.js';
@@ -147,6 +148,8 @@ export function registerReviewRoutes(ctx: AdminContext): void {
         if (wanted === 'approved') {
           award = await processStepRecord(tx, id);
           coins = award.coins;
+          const dayRow = await tx.query<{ start_time: Date }>(`SELECT start_time FROM step_records WHERE id = $1`, [id]);
+          if (dayRow.rows[0]) await settleDay(tx, rec.user_id, utcDayString(dayRow.rows[0].start_time));
         }
         await audit({
           adminId: caller.userId,

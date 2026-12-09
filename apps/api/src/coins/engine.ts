@@ -91,11 +91,12 @@ export async function processStepRecord(q: Queryable, stepRecordId: string): Pro
     return result({});
   }
 
-  const cfg = await q.query<{ earning_rate: number; daily_cap: number }>(
-    `SELECT earning_rate, daily_cap FROM system_config WHERE id = 1`,
+  const cfg = await q.query<{ earning_rate: number; daily_cap: number; scoring_mode: string }>(
+    `SELECT earning_rate, daily_cap, scoring_mode FROM system_config WHERE id = 1`,
   );
   const earningRate = cfg.rows[0]?.earning_rate ?? 1000;
-  const dailyCap = cfg.rows[0]?.daily_cap ?? 10;
+  // In Nourvana mode steps are still counted here, but points are paid by the daily score.
+  const dailyCap = cfg.rows[0]?.scoring_mode === 'legacy' ? (cfg.rows[0]?.daily_cap ?? 10) : 0;
 
   await q.query(
     `INSERT INTO user_daily_counters (user_id, day) VALUES ($1, $2) ON CONFLICT DO NOTHING`,

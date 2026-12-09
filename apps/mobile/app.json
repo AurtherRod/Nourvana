@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "FitBro",
+    "name": "Nourvana Club",
     "slug": "fitbro",
     "scheme": "fitbro",
     "version": "0.0.0",
@@ -13,12 +13,14 @@
         "UIBackgroundModes": [
           "fetch"
         ],
-        "NSMotionUsageDescription": "FitBro uses your device motion data to count your steps."
+        "NSMotionUsageDescription": "Nourvana Club uses your device motion data to count your steps.",
+        "NSLocationWhenInUseUsageDescription": "Nourvana Club uses your location once to fill in your city and country."
       }
     },
     "android": {
       "package": "app.fitbro.mobile",
       "permissions": [
+        "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACTIVITY_RECOGNITION",
         "android.permission.health.READ_STEPS"
       ]
@@ -30,7 +32,7 @@
       [
         "@kingstinct/react-native-healthkit",
         {
-          "NSHealthShareUsageDescription": "FitBro reads your step count to calculate your daily Coins.",
+          "NSHealthShareUsageDescription": "Nourvana Club reads your step count to calculate your daily score.",
           "NSHealthUpdateUsageDescription": false,
           "background": false
         }
@@ -49,7 +51,13 @@
       ],
       "expo-notifications",
       "expo-asset",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Nourvana Club uses your location once to fill in your city and country."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false,

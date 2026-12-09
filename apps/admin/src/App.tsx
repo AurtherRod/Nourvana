@@ -11,6 +11,7 @@ import { Redemptions } from './pages/Redemptions.js';
 import { Review } from './pages/Review.js';
 import { Rewards } from './pages/Rewards.js';
 import { Users } from './pages/Users.js';
+import { Waitlist } from './pages/Waitlist.js';
 
 function RequireAuth({ children }: { children: ReactElement }) {
   const { user, loading } = useAuth();
@@ -42,6 +43,7 @@ export function App() {
       >
         <Route index element={guarded('view:overview', <Overview />)} />
         <Route path="users/*" element={guarded('view:users', <Users />)} />
+        <Route path="waitlist" element={guarded('view:waitlist', <Waitlist />)} />
         <Route path="review" element={guarded('view:review', <Review />)} />
         <Route path="rewards" element={guarded('view:rewards', <Rewards />)} />
         <Route path="redemptions" element={guarded('view:redemptions', <Redemptions />)} />

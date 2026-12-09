@@ -14,7 +14,9 @@ export function describeRedeemError(error: unknown): RedeemErrorInfo {
     }
     switch (error.code) {
       case 'INSUFFICIENT_BALANCE':
-        return { message: "You don't have enough Coins for this reward.", retryable: false };
+        return { message: "You don't have enough points for this reward.", retryable: false };
+      case 'TIER_LOCKED':
+        return { message: 'This reward unlocks at a higher tier. Keep earning points to get there.', retryable: false };
       case 'OUT_OF_STOCK':
         return { message: 'This reward is out of stock.', retryable: false };
       case 'REWARD_INACTIVE':

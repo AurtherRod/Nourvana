@@ -1,3 +1,4 @@
+import { REWARD_CATEGORY_LABELS, TIERS, TIER_LABELS, type ClubStats, type RewardCategory } from '@fitbro/shared';
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { Icon, type IconName } from '../components/Icon.js';
@@ -35,21 +36,21 @@ interface CardDef {
 }
 
 const CARDS: readonly CardDef[] = [
-  { key: 'totalUsers', label: 'Total users', icon: 'users', tone: 'indigo' },
+  { key: 'totalUsers', label: 'Total members', icon: 'users', tone: 'indigo' },
   { key: 'dailyActiveUsers', label: 'Daily active users', icon: 'activity', tone: 'sky' },
   { key: 'acceptedStepsToday', label: 'Accepted steps today', icon: 'steps', tone: 'coral' },
-  { key: 'totalCoinsIssued', label: 'Coins issued', icon: 'coins', tone: 'amber' },
-  { key: 'totalCoinsRedeemed', label: 'Coins redeemed', icon: 'rewards', tone: 'violet' },
-  { key: 'pendingRedemptions', label: 'Pending redemptions', icon: 'inbox', tone: 'amber', attention: '/redemptions' },
+  { key: 'totalCoinsIssued', label: 'Points issued', icon: 'coins', tone: 'amber' },
+  { key: 'totalCoinsRedeemed', label: 'Points spent', icon: 'rewards', tone: 'violet' },
+  { key: 'pendingRedemptions', label: 'Pending claims', icon: 'inbox', tone: 'amber', attention: '/redemptions' },
   { key: 'reviewQueueCount', label: 'Review queue', icon: 'alert', tone: 'red', attention: '/review' },
 ];
 
 const CHARTS: ReadonlyArray<{ key: keyof Omit<TrendPoint, 'date'>; title: string; color: string; wide?: boolean }> = [
-  { key: 'acceptedSteps', title: 'Accepted steps', color: '#896cfe', wide: true },
-  { key: 'dailyActiveUsers', title: 'Daily active users', color: '#0ea5e9' },
-  { key: 'newUsers', title: 'New users', color: '#a38bff' },
-  { key: 'coinsIssued', title: 'Coins issued', color: '#a3b81f' },
-  { key: 'coinsRedeemed', title: 'Coins redeemed', color: '#f59e0b' },
+  { key: 'acceptedSteps', title: 'Accepted steps', color: '#3f7d63', wide: true },
+  { key: 'dailyActiveUsers', title: 'Daily active members', color: '#4e6aa8' },
+  { key: 'newUsers', title: 'New members', color: '#81b29a' },
+  { key: 'coinsIssued', title: 'Points issued', color: '#d9a24e' },
+  { key: 'coinsRedeemed', title: 'Points spent', color: '#e07a5f' },
 ];
 
 function greeting(now: Date): string {
@@ -72,17 +73,20 @@ export function Overview({ refreshMs = OVERVIEW_REFRESH_MS }: { refreshMs?: numb
   const range = trendRange();
   const trendsPath = `/overview/trends?${toQuery(range)}`;
   const metrics = useApiData<OverviewMetrics>('/overview');
+  const club = useApiData<ClubStats>('/club/stats');
   const trends = useApiData<{ days: TrendPoint[] }>(trendsPath);
   const reloadMetrics = metrics.reload;
   const reloadTrends = trends.reload;
+  const reloadClub = club.reload;
 
   useEffect(() => {
     const id = setInterval(() => {
       reloadMetrics();
       reloadTrends();
+      reloadClub();
     }, refreshMs);
     return () => clearInterval(id);
-  }, [refreshMs, reloadMetrics, reloadTrends]);
+  }, [refreshMs, reloadMetrics, reloadTrends, reloadClub]);
 
   const days = useMemo(() => trends.data?.days ?? [], [trends.data]);
   const error = metrics.error ?? trends.error;
@@ -94,22 +98,22 @@ export function Overview({ refreshMs = OVERVIEW_REFRESH_MS }: { refreshMs?: numb
       <div className="hero">
         <h2>Overview</h2>
         <p>
-          {greeting(new Date())}. Here is how the FitBro community is moving today. Metrics refresh automatically every
+          {greeting(new Date())}. Here is how the Nourvana Club community is moving today. Metrics refresh automatically every
           minute.
         </p>
         {m ? (
           <div className="hero-stats">
             <div>
-              <strong>{m.acceptedStepsToday.toLocaleString('en-US')}</strong>
+              <strong>{m.acceptedStepsToday.toLocaleString('en-IN')}</strong>
               <span>Steps today</span>
             </div>
             <div>
-              <strong>{m.dailyActiveUsers.toLocaleString('en-US')}</strong>
+              <strong>{m.dailyActiveUsers.toLocaleString('en-IN')}</strong>
               <span>Active today</span>
             </div>
             <div>
-              <strong>{coinsInCirculation.toLocaleString('en-US')}</strong>
-              <span>Coins in circulation</span>
+              <strong>{coinsInCirculation.toLocaleString('en-IN')}</strong>
+              <span>Points in circulation</span>
             </div>
           </div>
         ) : null}
@@ -128,7 +132,7 @@ export function Overview({ refreshMs = OVERVIEW_REFRESH_MS }: { refreshMs?: numb
                     <Icon name={card.icon} />
                   </div>
                 </div>
-                <strong>{value.toLocaleString('en-US')}</strong>
+                <strong>{value.toLocaleString('en-IN')}</strong>
                 {needsAttention ? (
                   <AttentionLink to={card.attention!}>Needs attention →</AttentionLink>
                 ) : null}
@@ -139,6 +143,7 @@ export function Overview({ refreshMs = OVERVIEW_REFRESH_MS }: { refreshMs?: numb
       ) : metrics.loading ? (
         <p className="loading">Loading…</p>
       ) : null}
+      {club.data?.tiers ? <ClubPanel stats={club.data} /> : null}
       <h3>Last {TREND_DAYS} days</h3>
       <div className="charts">
         {CHARTS.map((c) => (
@@ -151,6 +156,84 @@ export function Overview({ refreshMs = OVERVIEW_REFRESH_MS }: { refreshMs?: numb
             labels={days.map((d) => d.date)}
           />
         ))}
+      </div>
+    </section>
+  );
+}
+
+const TIER_TONES = { nour: 'green', rise: 'amber', flow: 'sky', nirvana: 'coral' } as const;
+
+/** Club health: tier distribution, waitlist, consent and logging. */
+function ClubPanel({ stats }: { stats: ClubStats }) {
+  const members = TIERS.reduce((a, t) => a + (stats.tiers[t] ?? 0), 0);
+  const pct = (n: number) => (members > 0 ? Math.round((n / members) * 100) : 0);
+  return (
+    <section aria-label="Club">
+      <h3>Club</h3>
+      <div className="kpis">
+        <div className={`kpi${stats.waitlistPending > 0 ? ' attention' : ''}`} data-testid="club-waitlist">
+          <div className="kpi-top">
+            <div>Waitlist pending</div>
+            <div className="kpi-icon tone-amber">
+              <Icon name="waitlist" />
+            </div>
+          </div>
+          <strong>{stats.waitlistPending.toLocaleString('en-IN')}</strong>
+          {stats.waitlistPending > 0 ? <AttentionLink to="/waitlist">Approve a batch →</AttentionLink> : null}
+        </div>
+        <div className="kpi">
+          <div className="kpi-top">
+            <div>Logged today</div>
+            <div className="kpi-icon tone-sky">
+              <Icon name="activity" />
+            </div>
+          </div>
+          <strong>{stats.loggedToday.toLocaleString('en-IN')}</strong>
+        </div>
+        <div className="kpi">
+          <div className="kpi-top">
+            <div>Setup complete</div>
+            <div className="kpi-icon tone-indigo">
+              <Icon name="leaf" />
+            </div>
+          </div>
+          <strong>{stats.setupComplete.toLocaleString('en-IN')}</strong>
+        </div>
+        <div className="kpi">
+          <div className="kpi-top">
+            <div>Partner sharing on</div>
+            <div className="kpi-icon tone-violet">
+              <Icon name="shield" />
+            </div>
+          </div>
+          <strong>{stats.partnerSharingOptIn.toLocaleString('en-IN')}</strong>
+        </div>
+      </div>
+      <div className="club-grid">
+        <div className="club-card">
+          <h4>Members by tier</h4>
+          {TIERS.map((t) => (
+            <div key={t} className="bar-row">
+              <span className="bar-label">{TIER_LABELS[t]}</span>
+              <div className="bar-track">
+                <div className={`bar-fill tone-bg-${TIER_TONES[t]}`} style={{ width: `${pct(stats.tiers[t] ?? 0)}%` }} />
+              </div>
+              <span className="bar-value">{(stats.tiers[t] ?? 0).toLocaleString('en-IN')}</span>
+            </div>
+          ))}
+        </div>
+        <div className="club-card">
+          <h4>Reward categories chosen</h4>
+          {(Object.keys(REWARD_CATEGORY_LABELS) as RewardCategory[]).map((c) => (
+            <div key={c} className="bar-row">
+              <span className="bar-label">{REWARD_CATEGORY_LABELS[c]}</span>
+              <div className="bar-track">
+                <div className="bar-fill tone-bg-green" style={{ width: `${pct(stats.categories[c] ?? 0)}%` }} />
+              </div>
+              <span className="bar-value">{(stats.categories[c] ?? 0).toLocaleString('en-IN')}</span>
+            </div>
+          ))}
+        </div>
       </div>
     </section>
   );

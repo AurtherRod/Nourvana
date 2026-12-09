@@ -18,7 +18,7 @@ export function configureForegroundHandler(): void {
 export async function setupAndroidChannel(): Promise<void> {
   if (Platform.OS !== 'android') return;
   await Notifications.setNotificationChannelAsync('default', {
-    name: 'FitBro',
+    name: 'Nourvana Club',
     importance: Notifications.AndroidImportance.DEFAULT,
   });
 }

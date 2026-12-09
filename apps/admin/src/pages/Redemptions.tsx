@@ -125,7 +125,7 @@ export function Redemptions() {
               <tr>
                 <th>Reward</th>
                 <th>User</th>
-                <th>Coins</th>
+                <th>Points</th>
                 <th>Status</th>
                 <th>Created</th>
                 <th>Actions</th>
@@ -166,7 +166,7 @@ export function Redemptions() {
           summary={[
             { label: 'Reward', value: active.item.rewardTitle },
             { label: 'User', value: active.item.userId },
-            { label: 'Coins', value: active.item.coinPrice },
+            { label: 'Points', value: active.item.coinPrice },
           ]}
           confirmLabel={active.action === 'fulfill' ? 'Fulfill' : 'Fail and refund'}
           onSubmit={submit}

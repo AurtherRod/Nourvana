@@ -5,6 +5,8 @@ export const RegisterRequestSchema = z.object({
   email: EmailSchema,
   password: PasswordSchema,
   displayName: DisplayNameSchema,
+  /** Code from an existing Nourvana Club member. */
+  inviteCode: z.string().trim().min(4).max(32).optional(),
 });
 export type RegisterRequest = z.infer<typeof RegisterRequestSchema>;
 

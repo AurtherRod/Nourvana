@@ -99,6 +99,8 @@ describeDb('POST /steps integration', () => {
     for (const f of readdirSync(MIGRATIONS_DIR).filter((x) => /^\d{4}_.*\.sql$/.test(x)).sort()) {
       await admin.query(readFileSync(join(MIGRATIONS_DIR, f), 'utf8'));
     }
+    // Nourvana points replace steps-to-coins; these tests exercise the legacy engine directly.
+    await admin.query("UPDATE system_config SET scoring_mode = 'legacy'");
     // Pin the Earning_Rate and Daily_Cap so expectations do not depend on defaults.
     await admin.query(`UPDATE system_config SET earning_rate = 1000, daily_cap = 10 WHERE id = 1`);
     await admin.end();

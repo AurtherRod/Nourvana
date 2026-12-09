@@ -3,12 +3,13 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { useFonts } from 'expo-font';
-import { LinearGradient } from 'expo-linear-gradient';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from '../ui/ThemeContext';
 import { AuthProvider, useAuth } from '../auth/AuthContext';
-import { OnboardingProvider, useOnboarding } from '../onboarding/OnboardingContext';
+import { MemberProvider, useMember } from '../member/MemberContext';
+import { Button } from '../ui/kit';
+import { BrandMark } from '../ui/nv';
 import { setStepPermissionRequester } from '../onboarding/providers';
 import { useNotifications } from '../notifications/useNotifications';
 import { getHealthAdapter } from '../sync/runtime';
@@ -36,44 +37,57 @@ function NotificationsBootstrap() {
   return null;
 }
 
-/** Navigation guard: signed-out users see the auth stack, signed-in users see the app tabs. */
+/** Navigation guard: auth stack when signed out, first-run setup until complete, then the tabs. */
 function AuthGate() {
   const { state } = useAuth();
   const t = useTheme();
   const colors = t.colors;
-  const onboarding = useOnboarding();
+  const member = useMember();
   const segments = useSegments();
   const router = useRouter();
-  const inAuthGroup = segments[0] === '(auth)';
-  const inOnboarding = segments[0] === 'onboarding';
-  const resolvingOnboarding = state.status === 'signedIn' && onboarding.status === 'unknown';
+  const top = segments[0];
+  const inAuthGroup = top === '(auth)';
+  const inSetup = top === 'setup';
+  const inLegal = top === 'legal';
+  const resolvingMember = state.status === 'signedIn' && member.status === 'unknown';
   // Load the icon font up front so icons never render blank; on failure, log it and carry on.
   const [fontsLoaded, fontError] = useFonts(Ionicons.font);
   useEffect(() => {
     if (fontError) console.warn('Icon font failed to load', fontError);
   }, [fontError]);
   const fontsReady = fontsLoaded || fontError !== null;
+  const setupComplete = member.me?.setupComplete ?? false;
   useEffect(() => {
-    if (state.status === 'loading' || resolvingOnboarding || !fontsReady) return;
+    if (state.status === 'loading' || resolvingMember || !fontsReady) return;
     if (state.status === 'signedOut') {
-      if (!inAuthGroup) router.replace('/login');
-    } else if (onboarding.status === 'required') {
-      if (!inOnboarding) router.replace('/onboarding');
-    } else if (inAuthGroup || inOnboarding) {
+      if (!inAuthGroup) router.replace('/welcome');
+    } else if (member.status !== 'ready') {
+      return;
+    } else if (!setupComplete) {
+      if (!inSetup && !inLegal) router.replace('/setup');
+    } else if (inAuthGroup || inSetup) {
       router.replace('/');
     }
-  }, [state.status, onboarding.status, resolvingOnboarding, fontsReady, inAuthGroup, inOnboarding, router]);
-  if (state.status === 'loading' || resolvingOnboarding || !fontsReady) {
+  }, [state.status, member.status, setupComplete, resolvingMember, fontsReady, inAuthGroup, inSetup, inLegal, router]);
+  if (state.status === 'loading' || resolvingMember || !fontsReady) {
     return (
-      <LinearGradient colors={t.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 }}>
-        <View style={{ width: 84, height: 84, borderRadius: 28, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-8deg' }] }}>
-          <Ionicons name="walk" size={42} color={colors.primaryDark} />
-        </View>
-        <Text style={{ color: colors.white, fontSize: 32, fontWeight: '900', letterSpacing: -0.6 }}>
-          Fit<Text style={{ color: colors.lime }}>Bro</Text>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, backgroundColor: colors.bg }}>
+        <BrandMark size={84} />
+        <Text style={{ color: colors.text, fontSize: 28, fontWeight: '900', letterSpacing: -0.6 }}>
+          Nourvana <Text style={{ color: colors.highlight }}>Club</Text>
         </Text>
-        <ActivityIndicator color={colors.white} style={{ marginTop: 8 }} />
-      </LinearGradient>
+        <ActivityIndicator color={colors.primary} style={{ marginTop: 8 }} />
+      </View>
+    );
+  }
+  if (state.status === 'signedIn' && member.status === 'error') {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 32, backgroundColor: colors.bg }}>
+        <BrandMark size={64} />
+        <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800', textAlign: 'center' }}>We couldn’t load your membership</Text>
+        <Text style={{ color: colors.textMuted, fontSize: 14, textAlign: 'center' }}>Check your connection and try again.</Text>
+        <Button title="Try again" onPress={() => void member.refresh()} />
+      </View>
     );
   }
   return (
@@ -82,7 +96,6 @@ function AuthGate() {
     </View>
   );
 }
-
 function ThemedStatusBar() {
   const t = useTheme();
   return <StatusBar style={t.dark ? 'light' : 'dark'} />;
@@ -96,9 +109,9 @@ export default function RootLayout() {
     <AuthProvider>
       <StepSyncBootstrap />
       <NotificationsBootstrap />
-      <OnboardingProvider>
+      <MemberProvider>
         <AuthGate />
-      </OnboardingProvider>
+      </MemberProvider>
     </AuthProvider>
     </ThemeProvider>
     </SafeAreaProvider>

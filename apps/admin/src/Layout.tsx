@@ -10,6 +10,7 @@ const NAV_ICONS: Record<string, IconName> = {
   '/review': 'review',
   '/rewards': 'rewards',
   '/redemptions': 'redemptions',
+  '/waitlist': 'waitlist',
   '/config': 'config',
   '/audit': 'audit',
 };
@@ -28,18 +29,18 @@ export function Layout() {
   const current =
     items.find((i) => (i.path === '/' ? location.pathname === '/' : location.pathname.startsWith(i.path)))?.label ??
     'Dashboard';
-  const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+  const today = new Date().toLocaleDateString('en-IN', { weekday: 'long', month: 'short', day: 'numeric' });
 
   return (
     <div className="shell">
       <aside className="sidebar">
         <div className="brand">
           <div className="brand-mark">
-            <Icon name="steps" size={20} />
+            <Icon name="leaf" size={20} />
           </div>
           <div>
             <div className="brand-name">
-              Fit<b>Bro</b>
+              Nourvana <b>Club</b>
             </div>
             <div className="brand-sub">Admin console</div>
           </div>
@@ -70,7 +71,7 @@ export function Layout() {
       <div className="main">
         <header className="topbar">
           <div className="crumbs">
-            FitBro / <strong>{current}</strong>
+            Nourvana Club / <strong>{current}</strong>
           </div>
           <div className="topbar-meta">
             <span className="live-dot" aria-hidden="true" />

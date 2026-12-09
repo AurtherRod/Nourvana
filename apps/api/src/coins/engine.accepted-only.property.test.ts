@@ -56,6 +56,8 @@ describeDb('coin engine accepted-only property', () => {
     for (const f of readdirSync(MIGRATIONS_DIR).filter((x) => /^\d{4}_.*\.sql$/.test(x)).sort()) {
       await admin.query(readFileSync(join(MIGRATIONS_DIR, f), 'utf8'));
     }
+    // Nourvana points replace steps-to-coins; these tests exercise the legacy engine directly.
+    await admin.query("UPDATE system_config SET scoring_mode = 'legacy'");
     await admin.end();
     pool = new pg.Pool({ connectionString: DATABASE_URL, options: `-c search_path=${SCHEMA},public` });
     db = pool as unknown as Db;

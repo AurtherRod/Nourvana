@@ -50,24 +50,24 @@ export function Login() {
       <aside className="login-art" aria-hidden="true">
         <div className="brand">
           <div className="brand-mark">
-            <Icon name="steps" size={20} />
+            <Icon name="leaf" size={20} />
           </div>
           <div className="brand-name">
-            Fit<b>Bro</b>
+            Nourvana <b>Club</b>
           </div>
         </div>
         <div>
           <h2>
-            Every step your community takes, <em>in one place.</em>
+            Run the club. <em>Reward the habits.</em>
           </h2>
-          <p>Monitor activity, keep rewards flowing and keep the leaderboard honest.</p>
+          <p>Approve new members, watch tiers grow and keep partner rewards flowing.</p>
         </div>
         <div className="login-points">
           <div>
             <span>
               <Icon name="activity" size={16} />
             </span>
-            Live activity and coin economy metrics
+            Tier growth, streaks and points economy
           </div>
           <div>
             <span>
@@ -79,14 +79,14 @@ export function Login() {
             <span>
               <Icon name="rewards" size={16} />
             </span>
-            Rewards, stock and redemption fulfilment
+            Waitlist approvals and partner rewards
           </div>
         </div>
       </aside>
       <main className="login-form">
         <div>
           <div>
-            <h1>FitBro Admin</h1>
+            <h1>Nourvana Club Admin</h1>
           </div>
           <p className="sub">Sign in with your administrator account.</p>
           {idleLoggedOut && <p role="status">You were signed out after 15 minutes of inactivity.</p>}

@@ -1,7 +1,4 @@
-/**
- * FitBro design tokens, based on the FitBody UI kit: purple brand, neon-lime highlights,
- * in a dark (charcoal) and a light variant. Pure module: no React Native imports.
- */
+/** Nourvana Club design tokens in a light and a dark variant. Pure module: no React Native imports. */
 export type ColorScheme = 'light' | 'dark';
 export type ThemePreference = 'system' | ColorScheme;
 
@@ -39,68 +36,73 @@ export interface Palette {
   black: string;
 }
 
+/*
+ * Nourvana Club palette: calm wellness tones. Ink navy for structure, sage for growth,
+ * clay as the single warm accent, sand for soft highlights, on a warm cream base.
+ * Key names are kept from the original kit (`lime` is the accent slot) to avoid churn.
+ */
 const brand = {
-  primary: '#896CFE',
-  primaryDark: '#7254F3',
-  primaryLight: '#B3A0FF',
-  lime: '#B4E85E',
-  onLime: '#232323',
+  primary: '#3D405B',
+  primaryDark: '#2A2C40',
+  primaryLight: '#9295B8',
+  lime: '#E07A5F',
+  onLime: '#FFFFFF',
   white: '#FFFFFF',
-  black: '#232323',
+  black: '#23263A',
 };
-
 export const darkPalette: Palette = {
   ...brand,
-  bg: '#0A0A0C',
-  surface: '#141418',
-  surfaceAlt: '#1D1D22',
-  band: '#B3A0FF',
-  text: '#FFFFFF',
-  textMuted: '#B4B4B8',
-  textFaint: '#7C7C82',
-  border: '#26262C',
-  highlight: '#B4E85E',
-  primarySoft: '#3A3352',
-  onPrimary: '#FFFFFF',
-  limeSoft: '#26361F',
-  success: '#4ADE80',
-  successSoft: '#1F3A2A',
-  warning: '#FBBF24',
-  warningSoft: '#3D3220',
-  danger: '#F87171',
-  dangerSoft: '#422626',
-  info: '#60A5FA',
-  infoSoft: '#1F2F45',
-  inputBg: '#FFFFFF',
-  overlay: 'rgba(0,0,0,0.55)',
+  primary: '#81B29A',
+  primaryDark: '#5E9479',
+  primaryLight: '#B5D6C5',
+  bg: '#12131C',
+  surface: '#1B1D29',
+  surfaceAlt: '#252838',
+  band: '#252838',
+  text: '#F4F1E6',
+  textMuted: '#A9AABB',
+  textFaint: '#6F7186',
+  border: '#2C2F41',
+  highlight: '#F2CC8F',
+  primarySoft: '#23352D',
+  onPrimary: '#12131C',
+  limeSoft: '#3A2620',
+  success: '#81B29A',
+  successSoft: '#1F3129',
+  warning: '#F2CC8F',
+  warningSoft: '#3A3222',
+  danger: '#EF8A7B',
+  dangerSoft: '#3D2422',
+  info: '#9DB4E0',
+  infoSoft: '#222C40',
+  inputBg: '#F4F1E6',
+  overlay: 'rgba(5,6,12,0.65)',
 };
-
 export const lightPalette: Palette = {
   ...brand,
-  bg: '#F6F4FE',
+  bg: '#F6F3EA',
   surface: '#FFFFFF',
-  surfaceAlt: '#EEEAFE',
-  band: '#B3A0FF',
-  text: '#1E1B2E',
-  textMuted: '#6B6780',
-  textFaint: '#A19DB5',
-  border: '#E6E1F7',
-  highlight: '#7254F3',
-  primarySoft: '#EEEAFE',
+  surfaceAlt: '#EEEADC',
+  band: '#E3EDE4',
+  text: '#23263A',
+  textMuted: '#6B6E80',
+  textFaint: '#A3A5B3',
+  border: '#E5E0D1',
+  highlight: '#3F7D63',
+  primarySoft: '#E7E7F0',
   onPrimary: '#FFFFFF',
-  limeSoft: '#E9F7D4',
-  success: '#16A34A',
-  successSoft: '#DCFCE7',
-  warning: '#D97706',
-  warningSoft: '#FEF3C7',
-  danger: '#DC2626',
-  dangerSoft: '#FEE2E2',
-  info: '#2563EB',
-  infoSoft: '#DBEAFE',
+  limeSoft: '#F9E3DB',
+  success: '#3F7D63',
+  successSoft: '#DDEDE3',
+  warning: '#B7832F',
+  warningSoft: '#F7EBD3',
+  danger: '#C0473A',
+  dangerSoft: '#F8DEDA',
+  info: '#4E6AA8',
+  infoSoft: '#E1E8F5',
   inputBg: '#FFFFFF',
-  overlay: 'rgba(30,27,46,0.45)',
+  overlay: 'rgba(35,38,58,0.45)',
 };
-
 export interface Theme {
   scheme: ColorScheme;
   dark: boolean;
@@ -112,25 +114,29 @@ export interface Theme {
   /** Card elevation: soft shadow in light mode, hairline border in dark mode. */
   card: { borderWidth: number; borderColor: string; shadowColor: string; shadowOpacity: number; shadowRadius: number; shadowOffset: { width: number; height: number }; elevation: number };
 }
-
 export const darkTheme: Theme = {
   scheme: 'dark',
   dark: true,
   colors: darkPalette,
-  gradient: ['#7254F3', '#A38BFF'],
-  chroma: ['rgba(255,255,255,0.03)', 'rgba(255,255,255,0.4)', 'rgba(255,255,255,0.03)'],
-  card: { borderWidth: 1, borderColor: '#2A2A31', shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
+  gradient: ['#3F7D63', '#81B29A'],
+  chroma: ['rgba(129,178,154,0.05)', 'rgba(129,178,154,0.6)', 'rgba(129,178,154,0.05)'],
+  card: { borderWidth: 1, borderColor: '#2C2F41', shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 4 },
 };
-
 export const lightTheme: Theme = {
   scheme: 'light',
   dark: false,
   colors: lightPalette,
-  gradient: ['#7254F3', '#A38BFF'],
-  chroma: ['rgba(114,84,243,0.1)', '#7254F3', 'rgba(114,84,243,0.1)'],
-  card: { borderWidth: 0, borderColor: 'transparent', shadowColor: '#5B3FD9', shadowOpacity: 0.1, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 3 },
+  gradient: ['#3D405B', '#565A80'],
+  chroma: ['rgba(61,64,91,0.08)', '#81B29A', 'rgba(61,64,91,0.08)'],
+  card: { borderWidth: 0, borderColor: 'transparent', shadowColor: '#3D405B', shadowOpacity: 0.08, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 2 },
 };
-
+/** Tier accent colours (own scheme, independent of the website). */
+export const TIER_COLORS = {
+  nour: { fg: '#3F7D63', bg: '#DDEDE3', ring: ['#81B29A', '#3F7D63'] },
+  rise: { fg: '#B7832F', bg: '#F7EBD3', ring: ['#F2CC8F', '#D9A24E'] },
+  flow: { fg: '#4E6AA8', bg: '#E1E8F5', ring: ['#9DB4E0', '#4E6AA8'] },
+  nirvana: { fg: '#C0473A', bg: '#F9E3DB', ring: ['#E07A5F', '#B84A4A'] },
+} as const;
 /** Effective scheme for a stored preference and the OS setting (null/undefined = unknown, treated as dark). */
 export function resolveScheme(pref: ThemePreference, system: string | null | undefined): ColorScheme {
   if (pref === 'light' || pref === 'dark') return pref;

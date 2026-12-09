@@ -8,9 +8,9 @@ import { useTheme } from '../../ui/ThemeContext';
 
 const ICONS: Record<string, [IconName, IconName]> = {
   index: ['home', 'home-outline'],
-  marketplace: ['gift', 'gift-outline'],
-  wallet: ['wallet', 'wallet-outline'],
-  stats: ['stats-chart', 'stats-chart-outline'],
+  marketplace: ['diamond', 'diamond-outline'],
+  wallet: ['receipt', 'receipt-outline'],
+  stats: ['analytics', 'analytics-outline'],
   profile: ['person', 'person-outline'],
 };
 
@@ -33,30 +33,30 @@ function TabIcon({ focused, on, off, active, inactive }: { focused: boolean; on:
     </View>
   );
 }
-/** FitBody tab bar: lavender bar, white icons, the active tab sits in a dark bubble with a lime icon. */
+/** Floating tab bar on the surface colour; the active tab lifts and shows an accent underline. */
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   const { colors, dark } = useTheme();
-  const barBg = dark ? colors.surface : colors.band;
+  const barBg = colors.surface;
   return (
     <Tabs
       screenOptions={({ route }) => ({
         headerShown: false,
         sceneStyle: { backgroundColor: colors.bg },
-        tabBarActiveTintColor: dark ? colors.white : '#232323',
-        tabBarInactiveTintColor: dark ? colors.textMuted : 'rgba(35,35,35,0.55)',
+        tabBarActiveTintColor: colors.text,
+        tabBarInactiveTintColor: colors.textFaint,
         tabBarLabelStyle: { fontSize: 11, fontWeight: '800', marginTop: 2 },
         tabBarStyle: [st.bar, { backgroundColor: barBg, borderTopWidth: dark ? 1 : 0, borderTopColor: colors.border, height: 66 + insets.bottom, paddingBottom: insets.bottom + 6 }],
         tabBarIcon: ({ focused }) => {
           const [on, off] = ICONS[route.name] ?? ['ellipse', 'ellipse-outline'];
-          return <TabIcon focused={focused} on={on} off={off} active={colors.lime} inactive={dark ? colors.textMuted : colors.white} />;
+          return <TabIcon focused={focused} on={on} off={off} active={colors.lime} inactive={colors.textFaint} />;
         },
       })}
     >
       <Tabs.Screen name="index" options={{ title: 'Home' }} />
-      <Tabs.Screen name="marketplace" options={{ title: 'Rewards' }} />
-      <Tabs.Screen name="wallet" options={{ title: 'Wallet' }} />
-      <Tabs.Screen name="stats" options={{ title: 'Stats' }} />
+      <Tabs.Screen name="marketplace" options={{ title: 'Vault' }} />
+      <Tabs.Screen name="stats" options={{ title: 'Insights' }} />
+      <Tabs.Screen name="wallet" options={{ title: 'Points' }} />
       <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
     </Tabs>
   );

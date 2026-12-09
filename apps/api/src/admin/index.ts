@@ -5,6 +5,7 @@ import type { Db } from '../db.js';
 import { defineRoute, type DocumentedRoute, type RouteRegistry } from '../openapi.js';
 import type { Notifier } from '../notifications/types.js';
 import { registerAdjustmentRoutes } from './adjustments.js';
+import { registerClubRoutes } from './club.js';
 import { registerAuditLogRoutes } from './audit-log.js';
 import { registerOverviewRoutes } from './overview.js';
 import { registerSystemConfigRoutes } from './config.js';
@@ -50,6 +51,7 @@ const modules: AdminModule[] = [
   registerAuditLogRoutes,
   registerUserDeletionRoutes,
   registerUserExportRoutes,
+  registerClubRoutes,
 ];
 export interface AdminRouteDeps {
   app: FastifyInstance;

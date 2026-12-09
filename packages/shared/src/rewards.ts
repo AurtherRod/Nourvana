@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { RewardCategorySchema, TierSchema, ClaimSchema } from './nourvana.js';
 import { IdempotencyKeySchema, IsoTimestampSchema, PaginationQuerySchema, UuidSchema, paginated } from './common.js';
 
 export const RedemptionStatusSchema = z.enum(['pending', 'fulfilled', 'failed', 'refunded']);
@@ -12,11 +13,16 @@ export const RewardSchema = z.object({
   coinPrice: z.number().int().positive(),
   stock: z.number().int().min(0),
   active: z.boolean(),
+  category: RewardCategorySchema.nullable(),
+  requiredTier: TierSchema,
+  partnerName: z.string().nullable(),
 });
 export type Reward = z.infer<typeof RewardSchema>;
 
 export const RewardsQuerySchema = PaginationQuerySchema.extend({
   pageSize: z.coerce.number().int().min(1).max(50).default(20),
+  /** `true` lists every category, not just the member's chosen ones. */
+  all: z.enum(['true', 'false']).optional(),
 });
 export const RewardsResponseSchema = paginated(RewardSchema);
 export type RewardsResponse = z.infer<typeof RewardsResponseSchema>;
@@ -38,6 +44,7 @@ export const RedemptionSchema = z.object({
   status: RedemptionStatusSchema,
   fulfillmentDetails: FulfillmentDetailsSchema.nullable(),
   createdAt: IsoTimestampSchema,
+  claim: ClaimSchema.nullable(),
 });
 export type Redemption = z.infer<typeof RedemptionSchema>;
 

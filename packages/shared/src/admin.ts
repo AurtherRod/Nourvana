@@ -12,6 +12,7 @@ import {
   UuidSchema,
   paginated,
 } from './common.js';
+import { RewardCategorySchema, TierSchema } from './nourvana.js';
 import { RedemptionStatusSchema, RewardSchema, FulfillmentDetailsSchema } from './rewards.js';
 import { StepRecordSchema, StepStatusSchema } from './steps.js';
 import { TransactionSchema } from './wallet.js';
@@ -119,6 +120,11 @@ export const CreateRewardRequestSchema = z.object({
   coinPrice: z.number().int().positive(),
   stock: z.number().int().min(0),
   active: z.boolean().default(true),
+  category: RewardCategorySchema.nullable().optional(),
+  requiredTier: TierSchema.optional(),
+  partnerName: z.string().max(100).nullable().optional(),
+  partnerUrl: z.string().url().max(500).nullable().optional(),
+  couponCode: z.string().max(100).nullable().optional(),
 });
 export type CreateRewardRequest = z.infer<typeof CreateRewardRequestSchema>;
 export const UpdateRewardRequestSchema = CreateRewardRequestSchema.partial();

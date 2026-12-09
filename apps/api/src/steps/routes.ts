@@ -6,6 +6,7 @@ import {
   type StepRecord,
   type StepSubmission,
 } from '@fitbro/shared';
+import { settleDay, utcDayString } from '../nourvana/score.js';
 import { requireAuth } from '../auth/middleware.js';
 import { dispatchAwardNotifications, processStepRecord, type CoinAwardResult } from '../coins/engine.js';
 import { withTransaction, type Db, type Queryable } from '../db.js';
@@ -100,7 +101,10 @@ export async function submitSteps(
         );
         const row = rows[0]!;
         let award: CoinAwardResult | null = null;
-        if (decision.status === 'accepted') award = await processStepRecord(tx, row.id);
+        if (decision.status === 'accepted') {
+          award = await processStepRecord(tx, row.id);
+          await settleDay(tx, userId, utcDayString(new Date(interval.startTime)));
+        }
         else if (decision.status === 'flagged') await checkSuspension(tx, userId, receivedAt);
         return { record: toRecord(row), award };
       });

@@ -1,6 +1,6 @@
 import { Badge } from '../components/Badge.js';
 import { useState, type FormEvent } from 'react';
-import type { Reward } from '@fitbro/shared';
+import { REWARD_CATEGORY_LABELS, TIERS, TIER_LABELS, type Reward, type RewardCategory, type Tier } from '@fitbro/shared';
 import { useAuth } from '../auth/AuthContext.js';
 import { EmptyState } from '../components/EmptyState.js';
 import { Pager } from '../components/Pager.js';
@@ -9,7 +9,7 @@ import { TextConfirm } from '../components/TextConfirm.js';
 import { toQuery, useApiData } from '../components/useApiData.js';
 import { reasonError } from './UserDetail.js';
 
-export type AdminReward = Reward & { redemptionCount: number };
+export type AdminReward = Reward & { redemptionCount: number; partnerUrl?: string | null; couponCode?: string | null };
 interface Page {
   items: AdminReward[];
   page: number;
@@ -30,6 +30,11 @@ export interface RewardDraft {
   coinPrice: string;
   stock: string;
   active: boolean;
+  category?: RewardCategory | '';
+  requiredTier?: Tier;
+  partnerName?: string;
+  partnerUrl?: string;
+  couponCode?: string;
 }
 
 const isNonNegInt = (s: string) => /^\d+$/.test(s.trim());
@@ -39,8 +44,9 @@ export function validateReward(d: RewardDraft, withStock: boolean): Record<strin
   const e: Record<string, string> = {};
   if (d.title.trim().length < 1 || d.title.length > TITLE_MAX) e.title = `Title must be 1 to ${TITLE_MAX} characters.`;
   if (d.description.length > DESCRIPTION_MAX) e.description = `Description must be at most ${DESCRIPTION_MAX} characters.`;
-  if (!isNonNegInt(d.coinPrice) || Number(d.coinPrice) <= 0) e.coinPrice = 'Coin price must be a whole number greater than 0.';
+  if (!isNonNegInt(d.coinPrice) || Number(d.coinPrice) <= 0) e.coinPrice = 'Points price must be a whole number greater than 0.';
   if (withStock && (!isNonNegInt(d.stock) || !Number.isSafeInteger(Number(d.stock)))) e.stock = 'Stock must be a whole number, 0 or more.';
+  if (d.partnerUrl && !/^https?:\/\/\S+$/i.test(d.partnerUrl.trim())) e.partnerUrl = 'Partner link must start with http:// or https://.';
   return e;
 }
 
@@ -67,6 +73,11 @@ function RewardForm({ reward, onDone, onCancel }: { reward: AdminReward | null; 
     coinPrice: reward ? String(reward.coinPrice) : '',
     stock: reward ? String(reward.stock) : '0',
     active: reward?.active ?? true,
+    category: reward?.category ?? '',
+    requiredTier: reward?.requiredTier ?? 'nour',
+    partnerName: reward?.partnerName ?? '',
+    partnerUrl: reward?.partnerUrl ?? '',
+    couponCode: reward?.couponCode ?? '',
   });
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -83,7 +94,18 @@ function RewardForm({ reward, onDone, onCancel }: { reward: AdminReward | null; 
     setBusy(true);
     setError(null);
     try {
-      const base = { title: d.title.trim(), description: d.description, coinPrice: Number(d.coinPrice), active: d.active };
+      const opt = (v: string | undefined) => (v && v.trim() ? v.trim() : null);
+      const base = {
+        title: d.title.trim(),
+        description: d.description,
+        coinPrice: Number(d.coinPrice),
+        active: d.active,
+        category: d.category ? d.category : null,
+        requiredTier: d.requiredTier ?? 'nour',
+        partnerName: opt(d.partnerName),
+        partnerUrl: opt(d.partnerUrl),
+        couponCode: opt(d.couponCode),
+      };
       const saved = reward
         ? await sendJson<AdminReward>(api, 'PATCH', `/rewards/${reward.id}`, base)
         : await sendJson<AdminReward>(api, 'POST', '/rewards', { ...base, stock: Number(d.stock) });
@@ -116,10 +138,44 @@ function RewardForm({ reward, onDone, onCancel }: { reward: AdminReward | null; 
       </label>
       {show('description')}
       <label>
-        Coin price
+        Points price
         <input inputMode="numeric" value={d.coinPrice} onChange={(e) => set('coinPrice', e.target.value)} />
       </label>
       {show('coinPrice')}
+      <label>
+        Category
+        <select value={d.category ?? ''} onChange={(e) => set('category', e.target.value as RewardCategory | '')}>
+          <option value="">All categories</option>
+          {(Object.keys(REWARD_CATEGORY_LABELS) as RewardCategory[]).map((c) => (
+            <option key={c} value={c}>
+              {REWARD_CATEGORY_LABELS[c]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Unlocks at tier
+        <select value={d.requiredTier ?? 'nour'} onChange={(e) => set('requiredTier', e.target.value as Tier)}>
+          {TIERS.map((t) => (
+            <option key={t} value={t}>
+              {TIER_LABELS[t]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Partner name
+        <input value={d.partnerName ?? ''} maxLength={100} onChange={(e) => set('partnerName', e.target.value)} />
+      </label>
+      <label>
+        Partner link (opted-in members get a one-time token on this URL; others get it as a generic link)
+        <input value={d.partnerUrl ?? ''} maxLength={500} placeholder="https://partner.example/redeem" onChange={(e) => set('partnerUrl', e.target.value)} />
+      </label>
+      {show('partnerUrl')}
+      <label>
+        Coupon code (shown to members who did not opt in to partner sharing)
+        <input value={d.couponCode ?? ''} maxLength={100} onChange={(e) => set('couponCode', e.target.value)} />
+      </label>
       {reward ? null : (
         <>
           <label>
@@ -180,7 +236,7 @@ export function Rewards() {
   return (
     <section>
       <h2>Rewards</h2>
-      <p className="page-sub">Create rewards, manage stock and keep the marketplace fresh.</p>
+      <p className="page-sub">Create partner rewards, set the tier that unlocks them, and manage stock.</p>
       {manage ? (
         <button type="button" onClick={() => setMode({ kind: 'create' })}>
           Create reward
@@ -196,6 +252,8 @@ export function Rewards() {
               <tr>
                 <th>Title</th>
                 <th>Price</th>
+                <th>Tier</th>
+                <th>Category</th>
                 <th>Stock</th>
                 <th>Status</th>
                 <th>Redemptions</th>
@@ -207,6 +265,8 @@ export function Rewards() {
                 <tr key={r.id}>
                   <td>{r.title}</td>
                   <td>{r.coinPrice}</td>
+                  <td>{TIER_LABELS[r.requiredTier]}</td>
+                  <td>{r.category ? REWARD_CATEGORY_LABELS[r.category] : 'All'}</td>
                   <td>{r.stock}</td>
                   <td>
                     <Badge value={r.active ? 'active' : 'inactive'} label={r.active ? 'Active' : 'Inactive'} />

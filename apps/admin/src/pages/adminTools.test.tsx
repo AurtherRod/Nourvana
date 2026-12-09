@@ -8,6 +8,7 @@ import { AuditLog } from './AuditLog.js';
 import { Config, validateConfig } from './Config.js';
 import { DeleteSection, RoleSection } from './UserDetail.js';
 import { UserList } from './UserList.js';
+import { Waitlist } from './Waitlist.js';
 
 const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } });
@@ -199,5 +200,38 @@ describe('Delete and role sections', () => {
     const put = wrapped.mock.calls.find(([, i]) => i?.method === 'PUT');
     expect(put?.[0]).toBe('http://x/admin/users/22222222-2222-4222-8222-222222222222/role');
     expect(JSON.parse(String(put?.[1]?.body))).toEqual({ role: 'support', reason: 'new hire' });
+  });
+});
+
+describe('Waitlist', () => {
+  const entry = (email: string) => ({ id: crypto.randomUUID(), email, status: 'pending', inviteCode: null, approvedAt: null, usedAt: null, createdAt: '2026-01-01T00:00:00.000Z' });
+  it('approves the oldest batch after confirmation and shows the invite codes', async () => {
+    const posts: unknown[] = [];
+    renderAs(
+      'admin',
+      async (url, init) => {
+        if (url.includes('/waitlist/approve')) {
+          posts.push(JSON.parse(String(init?.body)));
+          return json({ approved: [{ ...entry('w1@x.com'), status: 'approved', inviteCode: 'ABC123DEF0', approvedAt: '2026-01-02T00:00:00.000Z' }] });
+        }
+        return json({ items: [entry('w1@x.com'), entry('w2@x.com')], page: 1, pageSize: 25, total: 2 });
+      },
+      <Waitlist />,
+    );
+    expect(await screen.findByText('w1@x.com')).toBeInTheDocument();
+    const size = screen.getByLabelText('Batch size');
+    await userEvent.clear(size);
+    await userEvent.type(size, '1');
+    await userEvent.click(screen.getByRole('button', { name: 'Approve oldest 1' }));
+    expect(posts).toHaveLength(0);
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(posts).toEqual([{ oldest: 1 }]));
+    expect(await screen.findByText(/ABC123DEF0/)).toBeInTheDocument();
+  });
+  it('hides approval controls from support', async () => {
+    renderAs('support', async () => json({ items: [entry('w1@x.com')], page: 1, pageSize: 25, total: 1 }), <Waitlist />);
+    expect(await screen.findByText('w1@x.com')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Approve oldest/ })).toBeNull();
   });
 });

@@ -40,7 +40,11 @@ const ImageBody = z.object({
   /** Base64-encoded file bytes (no data: prefix). */
   data: z.string().min(1),
 });
-const AdminReward = RewardSchema.extend({ redemptionCount: z.number().int().min(0) });
+const AdminReward = RewardSchema.extend({
+  redemptionCount: z.number().int().min(0),
+  partnerUrl: z.string().nullable(),
+  couponCode: z.string().nullable(),
+});
 type AdminRewardDto = z.infer<typeof AdminReward>;
 
 /** Base64 of the max image plus JSON framing. */
@@ -54,6 +58,11 @@ interface RewardRow {
   coin_price: number;
   stock: number;
   active: boolean;
+  category?: Reward['category'];
+  required_tier?: Reward['requiredTier'];
+  partner_name?: string | null;
+  partner_url?: string | null;
+  coupon_code?: string | null;
   redemption_count?: string | number;
 }
 
@@ -65,6 +74,11 @@ const toDto = (r: RewardRow): AdminRewardDto => ({
   coinPrice: r.coin_price,
   stock: r.stock,
   active: r.active,
+  category: r.category ?? null,
+  requiredTier: r.required_tier ?? 'nour',
+  partnerName: r.partner_name ?? null,
+  partnerUrl: r.partner_url ?? null,
+  couponCode: r.coupon_code ?? null,
   redemptionCount: Number(r.redemption_count ?? 0),
 });
 
@@ -72,6 +86,8 @@ const toDto = (r: RewardRow): AdminRewardDto => ({
 const snapshot = (r: RewardRow): Reward => {
   const rest: Partial<ReturnType<typeof toDto>> = { ...toDto(r) };
   delete rest.redemptionCount;
+  delete rest.partnerUrl;
+  delete rest.couponCode;
   return rest as Reward;
 };
 
@@ -130,9 +146,14 @@ export function createAdminRewardsModule(storage: ImageStorage) {
         const caller = callerOf(req);
         const id = await withAudit(db, async (tx, audit) => {
           const { rows } = await tx.query<RewardRow>(
-            `INSERT INTO rewards (title, description, image_url, coin_price, stock, active)
-             VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-            [b.title, b.description, b.imageUrl ?? null, b.coinPrice, b.stock, b.active],
+            `INSERT INTO rewards (title, description, image_url, coin_price, stock, active,
+                                  category, required_tier, partner_name, partner_url, coupon_code)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *`,
+            [
+              b.title, b.description, b.imageUrl ?? null, b.coinPrice, b.stock, b.active,
+              b.category ?? null, b.requiredTier ?? 'nour', b.partnerName ?? null, b.partnerUrl ?? null,
+              b.couponCode ?? null,
+            ],
           );
           await audit({
             adminId: caller.userId,
@@ -164,7 +185,8 @@ export function createAdminRewardsModule(storage: ImageStorage) {
         await withAudit(db, async (tx, audit) => {
           const before = await lockReward(tx, id);
           const { rows } = await tx.query<RewardRow>(
-            `UPDATE rewards SET title = $2, description = $3, image_url = $4, coin_price = $5, active = $6
+            `UPDATE rewards SET title = $2, description = $3, image_url = $4, coin_price = $5, active = $6,
+                    category = $7, required_tier = $8, partner_name = $9, partner_url = $10, coupon_code = $11
               WHERE id = $1 RETURNING *`,
             [
               id,
@@ -173,6 +195,11 @@ export function createAdminRewardsModule(storage: ImageStorage) {
               b.imageUrl === undefined ? before.image_url : b.imageUrl,
               b.coinPrice ?? before.coin_price,
               b.active ?? before.active,
+              b.category === undefined ? (before.category ?? null) : b.category,
+              b.requiredTier ?? before.required_tier ?? 'nour',
+              b.partnerName === undefined ? (before.partner_name ?? null) : b.partnerName,
+              b.partnerUrl === undefined ? (before.partner_url ?? null) : b.partnerUrl,
+              b.couponCode === undefined ? (before.coupon_code ?? null) : b.couponCode,
             ],
           );
           await audit({

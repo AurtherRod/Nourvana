@@ -67,25 +67,25 @@ export default function WalletScreen() {
         }
         ListHeaderComponent={
           <View style={{ gap: 16, marginBottom: 6 }}>
-            <Header title="Wallet" subtitle="Your coins and every movement on them." />
+            <Header title="Points" subtitle="Every point you earn and spend." />
             <LinearGradient colors={t.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.balanceCard}>
               <View style={st.blob} />
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <View style={st.coin}>
-                  <Ionicons name="flash" size={16} color={c.onLime} />
+                  <Ionicons name="leaf" size={16} color={c.onLime} />
                 </View>
                 <Text style={st.balanceLabel}>Available balance</Text>
               </View>
               <Text style={st.balance}>
-                {w?.balance.toLocaleString('en-US') ?? '–'} <Text style={st.balanceUnit}>coins</Text>
+                {w?.balance.toLocaleString('en-IN') ?? '–'} <Text style={st.balanceUnit}>pts</Text>
               </Text>
               <View style={st.balanceRow}>
                 <View>
-                  <Text style={st.miniValue}>{w?.lifetimeCoinsEarned.toLocaleString('en-US') ?? '–'}</Text>
+                  <Text style={st.miniValue}>{w?.lifetimeCoinsEarned.toLocaleString('en-IN') ?? '–'}</Text>
                   <Text style={st.miniLabel}>Lifetime earned</Text>
                 </View>
                 <View>
-                  <Text style={st.miniValue}>{w ? spent.toLocaleString('en-US') : '–'}</Text>
+                  <Text style={st.miniValue}>{w ? spent.toLocaleString('en-IN') : '–'}</Text>
                   <Text style={st.miniLabel}>Spent</Text>
                 </View>
                 <View>
@@ -110,7 +110,7 @@ export default function WalletScreen() {
           txs.loading ? (
             <ActivityIndicator color={c.primary} style={{ marginTop: 24 }} />
           ) : (
-            <EmptyState icon="receipt-outline" title="No activity yet" message="Walk to earn your first coins. They will appear here." />
+            <EmptyState icon="receipt-outline" title="No activity yet" message="Log today or go for a walk to earn your first points." />
           )
         }
         ListFooterComponent={
